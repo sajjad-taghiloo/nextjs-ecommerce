@@ -1,3 +1,4 @@
+
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -5,6 +6,9 @@ export const useCartStore = create(
   persist(
     (set) => ({
       items: [],
+
+      // جایگزینی کامل محصولات سبد خرید
+      setItems: (items) => set({ items }),
 
       addToCart: (product) =>
         set((state) => {

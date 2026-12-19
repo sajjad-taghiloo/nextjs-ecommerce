@@ -1,13 +1,16 @@
+
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-
+import { useCartStore } from "@/store/cartStore";
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const setCartItems = useCartStore((state) => state.setItems);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -52,8 +55,7 @@ export default function LoginPage() {
     }
 
     if (!password) {
-      newErrors.password =
-        "Password is required";
+      newErrors.password = "Password is required";
     }
 
     return newErrors;
@@ -89,31 +91,48 @@ export default function LoginPage() {
 
       const data = await response.json();
 
-      if (!response.ok) {
-        setServerError(
-          data.error || "Login failed"
-        );
-
+      if (!response.ok || !data.success) {
+        setServerError(data.error || "Login failed");
         return;
       }
+
+      // پاک کردن اطلاعات احتمالی حساب قبلی
+      setCartItems([]);
+
+      // دریافت سبد خرید حساب فعلی از دیتابیس
+      const cartResponse = await fetch("/api/cart", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const cartData = await cartResponse.json();
+
+      if (!cartResponse.ok || !cartData.success) {
+        throw new Error("Unable to load your shopping cart");
+      }
+
+      // جایگزینی سبد خرید در Zustand
+      setCartItems(cartData.items);
 
       const callbackUrl = searchParams.get("callbackUrl");
 
       const safeCallbackUrl =
-      callbackUrl &&
-      callbackUrl.startsWith("/") &&
-      !callbackUrl.startsWith("//")
-      ? callbackUrl
-      : "/";
+        callbackUrl &&
+        callbackUrl.startsWith("/") &&
+        !callbackUrl.startsWith("//")
+          ? callbackUrl
+          : "/";
 
       router.push(safeCallbackUrl);
       router.refresh();
+
     } catch (error) {
-      console.error(error);
+      console.error("Login error:", error);
 
       setServerError(
-        "Something went wrong. Please try again."
+        "Login completed, but loading your cart failed. Please try again."
       );
+
     } finally {
       setLoading(false);
     }

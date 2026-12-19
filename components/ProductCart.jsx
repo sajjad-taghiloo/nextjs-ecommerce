@@ -1,12 +1,14 @@
 import Image from "next/image";
 import AddToCartButton from "./AddToCartButton";
 import Link from "next/link";
+import FavoriteButton from "./FavoriteButton";
 
 export default function ProductCard({ product }) {
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-zinc-300 hover:shadow-xl">
       {/* Product Image */}
       <div className="relative flex h-72 items-center justify-center overflow-hidden bg-zinc-50 p-8">
+        <FavoriteButton productId={product.id} />
         <Image
           src={product.image}
           alt={product.title}

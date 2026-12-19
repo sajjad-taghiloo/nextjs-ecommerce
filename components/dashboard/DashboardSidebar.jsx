@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
-  { label: "نمای کلی", href: "/dashboard", icon: "grid" },
+  { label: " اطلاعات حساب", href: "/dashboard", icon: "grid" },
   { label: "سفارش‌های من", href: "/dashboard/orders", icon: "package" },
-  { label: "اطلاعات حساب", href: "/dashboard/profile", icon: "user" },
+  
   { label: "آدرس‌های من", href: "/dashboard/addresses", icon: "map" },
-  { label: "علاقه‌مندی‌ها", href: "/dashboard/wishlist", icon: "heart" },
+  { label: "علاقه‌مندی‌ها", href: "/dashboard/favorites", icon: "heart" },
 ];
 
 function Icon({ name }) {

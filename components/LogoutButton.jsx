@@ -3,9 +3,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useCartStore } from "@/store/cartStore";
 
 export default function LogoutButton() {
   const router = useRouter();
+
+  const clearCart = useCartStore((state) => state.clearCart);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,10 +28,15 @@ export default function LogoutButton() {
         throw new Error(data.error || "Logout failed");
       }
 
+      // پاک کردن سبد خرید محلی پس از خروج موفق
+      clearCart();
+
       router.push("/login");
       router.refresh();
+
     } catch (error) {
       console.error("Logout error:", error);
+
       setError("خروج انجام نشد؛ دوباره تلاش کن.");
       setLoading(false);
     }
