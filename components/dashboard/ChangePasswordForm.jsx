@@ -87,30 +87,58 @@ export default function ChangePasswordForm() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-[#30415F] bg-[#080F20] px-4 py-3 text-sm text-[#E7EAF1] outline-none transition placeholder:text-[#64718A] focus:border-[#C6A45B] focus:ring-2 focus:ring-[#C6A45B]/15 disabled:opacity-60";
+    "w-full rounded-xl border border-[#EAE1D5] bg-[#FDFBF7] px-4 py-3 text-sm text-[#49382B] outline-none transition placeholder:text-[#B2A393] focus:border-[#A48669] focus:ring-4 focus:ring-[#A48669]/10 disabled:opacity-60";
 
   return (
     <section
       dir="rtl"
-      className="overflow-hidden rounded-2xl border border-[#283650] bg-[#0B1426] shadow-xl shadow-black/10"
+      className="overflow-hidden rounded-2xl border border-[#EAE1D5] bg-[#FDFBF7] shadow-sm"
     >
-      <div className="border-b border-[#26334A] px-5 py-5 sm:px-7">
-        <h2 className="text-lg font-bold text-[#F0F2F7]">
-          تغییر رمز عبور
-        </h2>
-        <p className="mt-1 text-sm leading-6 text-[#8996AC]">
-          برای امنیت حساب، ابتدا رمز فعلی و سپس رمز جدید را وارد کن.
-        </p>
+      {/* Header */}
+      <div className="border-b border-[#EAE1D5] bg-gradient-to-l from-[#F0EAE1] to-[#FDFBF7] px-5 py-5 sm:px-7">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/80 text-[#70543F] shadow-sm">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              className="h-5 w-5"
+            >
+              <rect x="4" y="10" width="16" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+              <path d="M12 14v3" />
+            </svg>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A48669]">
+              Security Settings
+            </p>
+
+            <h2 className="mt-1 text-lg font-bold text-[#49382B]">
+              تغییر رمز عبور
+            </h2>
+
+            <p className="mt-1 text-sm leading-6 text-[#8A7868]">
+              برای امنیت حساب، ابتدا رمز فعلی و سپس رمز جدید را وارد کن.
+            </p>
+          </div>
+        </div>
       </div>
 
+      {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-7">
+
+        {/* Current Password */}
         <div className="space-y-2">
           <label
             htmlFor="current-password"
-            className="block text-sm font-medium text-[#C4CCDA]"
+            className="block text-sm font-semibold text-[#49382B]"
           >
             رمز عبور فعلی
           </label>
+
           <input
             id="current-password"
             type="password"
@@ -124,13 +152,15 @@ export default function ChangePasswordForm() {
           />
         </div>
 
+        {/* New Password */}
         <div className="space-y-2">
           <label
             htmlFor="new-password"
-            className="block text-sm font-medium text-[#C4CCDA]"
+            className="block text-sm font-semibold text-[#49382B]"
           >
             رمز عبور جدید
           </label>
+
           <input
             id="new-password"
             type="password"
@@ -144,15 +174,21 @@ export default function ChangePasswordForm() {
             className={inputClass}
             placeholder="حداقل ۸ کاراکتر"
           />
+
+          <p className="text-xs leading-5 text-[#A09283]">
+            رمز عبور باید حداقل ۸ و حداکثر ۷۲ کاراکتر باشد.
+          </p>
         </div>
 
+        {/* Confirm Password */}
         <div className="space-y-2">
           <label
             htmlFor="confirm-password"
-            className="block text-sm font-medium text-[#C4CCDA]"
+            className="block text-sm font-semibold text-[#49382B]"
           >
             تکرار رمز عبور جدید
           </label>
+
           <input
             id="confirm-password"
             type="password"
@@ -166,32 +202,37 @@ export default function ChangePasswordForm() {
           />
         </div>
 
+        {/* Status Message */}
         {status.message && (
           <p
             role="status"
             aria-live="polite"
             className={`rounded-xl border px-4 py-3 text-sm leading-6 ${
               status.type === "success"
-                ? "border-emerald-800 bg-emerald-950/40 text-emerald-300"
-                : "border-red-900 bg-red-950/40 text-red-300"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-red-200 bg-red-50 text-red-700"
             }`}
           >
             {status.message}
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={
-            isSubmitting ||
-            !currentPassword ||
-            !newPassword ||
-            !confirmPassword
-          }
-          className="inline-flex items-center justify-center rounded-xl bg-[#C6A45B] px-5 py-3 text-sm font-bold text-[#080F20] transition hover:bg-[#D9BC78] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? "در حال ذخیره..." : "تغییر رمز عبور"}
-        </button>
+        {/* Submit */}
+        <div className="border-t border-[#EAE1D5] pt-5">
+          <button
+            type="submit"
+            disabled={
+              isSubmitting ||
+              !currentPassword ||
+              !newPassword ||
+              !confirmPassword
+            }
+            className="inline-flex w-full items-center justify-center rounded-xl bg-[#70543F] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#513B2D] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          >
+            {isSubmitting ? "در حال ذخیره..." : "تغییر رمز عبور"}
+          </button>
+        </div>
+
       </form>
     </section>
   );

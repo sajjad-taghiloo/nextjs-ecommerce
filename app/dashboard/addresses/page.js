@@ -195,8 +195,6 @@ export default function AddressesPage() {
 
       setSuccess(data.message || "آدرس ذخیره شد.");
 
-      // پاسخ API شامل آدرس ذخیره‌شده است؛
-      // فهرست را از سرور دوباره دریافت می‌کنیم.
       await loadAddresses();
 
       setFormOpen(false);
@@ -262,18 +260,33 @@ export default function AddressesPage() {
     }
   }
 
+  const inputClass =
+    "w-full rounded-xl border border-[#EAE1D5] bg-[#FDFBF7] px-4 py-3 text-sm text-[#49382B] outline-none transition placeholder:text-[#B5A797] focus:border-[#A48669] focus:ring-2 focus:ring-[#A48669]/15 disabled:cursor-not-allowed disabled:bg-[#F0EAE1]";
+
+  const labelClass =
+    "mb-2 block text-sm font-medium text-[#49382B]";
+
+  const primaryButtonClass =
+    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#49382B] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#513B2D] disabled:cursor-not-allowed disabled:opacity-50";
+
   return (
     <main
       dir="rtl"
-      className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6"
+      className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8"
     >
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      {/* Header */}
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-[#A48669]">
+            <span className="h-px w-6 bg-[#A48669]" />
+            ADDRESS BOOK
+          </div>
+
+          <h1 className="text-2xl font-semibold tracking-tight text-[#49382B] sm:text-3xl">
             آدرس‌های من
           </h1>
 
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm leading-7 text-[#8D7B6A]">
             آدرس‌های ارسال سفارش خود را مدیریت کنید.
           </p>
         </div>
@@ -282,18 +295,21 @@ export default function AddressesPage() {
           <button
             type="button"
             onClick={openAddForm}
-            className="rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-gray-700"
+            className={primaryButtonClass}
           >
+            <span className="text-lg leading-none">+</span>
             افزودن آدرس جدید
           </button>
         )}
       </header>
 
+      {/* Messages */}
       {error && (
         <div
           role="alert"
-          className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-sm leading-6 text-red-700"
         >
+          <span className="mt-0.5">!</span>
           {error}
         </div>
       )}
@@ -301,38 +317,46 @@ export default function AddressesPage() {
       {success && (
         <div
           role="status"
-          className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+          className="mb-5 flex items-start gap-3 rounded-xl border border-[#D8E5D5] bg-[#F1F6EF] px-4 py-4 text-sm leading-6 text-[#54734F]"
         >
+          <span className="mt-0.5">✓</span>
           {success}
         </div>
       )}
 
+      {/* Add / Edit Form */}
       {formOpen && (
-        <section className="mb-8 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-gray-900">
-              {editingId !== null
-                ? "ویرایش آدرس"
-                : "ثبت آدرس جدید"}
-            </h2>
+        <section className="mb-8 overflow-hidden rounded-2xl border border-[#EAE1D5] bg-[#FDFBF7] shadow-[0_8px_30px_rgba(73,56,43,0.04)]">
+          <div className="flex items-center justify-between gap-4 border-b border-[#EAE1D5] bg-[#F0EAE1]/60 px-5 py-5 sm:px-7">
+            <div>
+              <p className="mb-1 text-[10px] font-semibold tracking-[0.16em] text-[#A48669]">
+                ADDRESS DETAILS
+              </p>
+
+              <h2 className="text-lg font-semibold text-[#49382B]">
+                {editingId !== null
+                  ? "ویرایش آدرس"
+                  : "ثبت آدرس جدید"}
+              </h2>
+            </div>
 
             <button
               type="button"
               onClick={closeForm}
               disabled={saving}
-              className="text-sm text-gray-500 hover:text-gray-900 disabled:opacity-50"
+              className="rounded-lg px-3 py-2 text-sm text-[#8D7B6A] transition hover:bg-[#EAE1D5] hover:text-[#49382B] disabled:opacity-50"
             >
               انصراف
             </button>
           </div>
 
-          <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <form onSubmit={handleSubmit} className="p-5 sm:p-7">
+            <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
               {formFields.map((field) => (
                 <div key={field.name}>
                   <label
                     htmlFor={field.name}
-                    className="mb-2 block text-sm font-medium text-gray-700"
+                    className={labelClass}
                   >
                     {field.label}
                   </label>
@@ -348,7 +372,7 @@ export default function AddressesPage() {
                     required
                     disabled={saving}
                     autoComplete="off"
-                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 disabled:bg-gray-100"
+                    className={inputClass}
                   />
                 </div>
               ))}
@@ -356,7 +380,7 @@ export default function AddressesPage() {
               <div className="sm:col-span-2">
                 <label
                   htmlFor="full_address"
-                  className="mb-2 block text-sm font-medium text-gray-700"
+                  className={labelClass}
                 >
                   نشانی کامل
                 </label>
@@ -371,7 +395,7 @@ export default function AddressesPage() {
                   rows={4}
                   required
                   disabled={saving}
-                  className="w-full resize-y rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 disabled:bg-gray-100"
+                  className={`${inputClass} min-h-28 resize-y leading-7`}
                 />
               </div>
             </div>
@@ -379,17 +403,17 @@ export default function AddressesPage() {
             {error && (
               <p
                 role="alert"
-                className="mt-4 text-sm text-red-600"
+                className="mb-4 text-sm leading-6 text-red-600"
               >
                 {error}
               </p>
             )}
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3 border-t border-[#EAE1D5] pt-5">
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className={primaryButtonClass}
               >
                 {saving
                   ? "در حال ذخیره..."
@@ -402,7 +426,7 @@ export default function AddressesPage() {
                 type="button"
                 onClick={closeForm}
                 disabled={saving}
-                className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-xl border border-[#DCCFC0] bg-transparent px-5 py-3 text-sm font-medium text-[#70543F] transition hover:bg-[#F0EAE1] disabled:opacity-50"
               >
                 انصراف
               </button>
@@ -411,18 +435,27 @@ export default function AddressesPage() {
         </section>
       )}
 
+      {/* Address List */}
       <section aria-label="فهرست آدرس‌ها">
         {loading ? (
-          <div className="rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
-            در حال دریافت آدرس‌ها...
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#EAE1D5] bg-[#FDFBF7] px-5 py-14 text-center">
+            <div className="mb-4 h-8 w-8 animate-spin rounded-full border-2 border-[#EAE1D5] border-t-[#70543F]" />
+
+            <p className="text-sm text-[#8D7B6A]">
+              در حال دریافت آدرس‌ها...
+            </p>
           </div>
         ) : addresses.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-gray-300 px-5 py-12 text-center">
-            <h2 className="font-semibold text-gray-800">
+          <div className="rounded-2xl border border-dashed border-[#DCCFC0] bg-[#FDFBF7] px-5 py-14 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F0EAE1] text-2xl text-[#70543F]">
+              ⌖
+            </div>
+
+            <h2 className="text-lg font-semibold text-[#49382B]">
               هنوز آدرسی ثبت نکرده‌اید.
             </h2>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm leading-7 text-[#8D7B6A]">
               برای شروع، اولین آدرس خود را اضافه کنید.
             </p>
 
@@ -430,8 +463,9 @@ export default function AddressesPage() {
               <button
                 type="button"
                 onClick={openAddForm}
-                className="mt-5 rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white hover:bg-gray-700"
+                className={`${primaryButtonClass} mt-6`}
               >
+                <span className="text-lg leading-none">+</span>
                 افزودن اولین آدرس
               </button>
             )}
@@ -441,75 +475,99 @@ export default function AddressesPage() {
             {addresses.map((address) => (
               <article
                 key={address.id}
-                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                className="group rounded-2xl border border-[#EAE1D5] bg-[#FDFBF7] p-5 shadow-[0_5px_20px_rgba(73,56,43,0.025)] transition duration-300 hover:-translate-y-0.5 hover:border-[#DCCFC0] hover:shadow-[0_12px_30px_rgba(73,56,43,0.07)] sm:p-6"
               >
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-bold text-gray-900">
-                      {address.title}
-                    </h2>
+                {/* Card Header */}
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F0EAE1] text-lg text-[#70543F]">
+                      ⌖
+                    </div>
 
-                    {address.is_default && (
-                      <span className="mt-2 inline-block rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600">
-                        آدرس پیش‌فرض
-                      </span>
-                    )}
+                    <div>
+                      <h2 className="pt-1 font-semibold text-[#49382B]">
+                        {address.title}
+                      </h2>
+
+                      {address.is_default && (
+                        <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F0EAE1] px-3 py-1 text-[11px] font-medium text-[#70543F]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#A48669]" />
+                          آدرس پیش‌فرض
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <span className="text-xs text-gray-400">
+                  <span className="rounded-lg bg-[#F7F4EE] px-2.5 py-1.5 text-[11px] text-[#A48669]">
                     #{address.id}
                   </span>
                 </div>
 
-                <div className="space-y-3 text-sm leading-6 text-gray-600">
-                  <p>
-                    <span className="font-medium text-gray-800">
-                      تحویل‌گیرنده:
-                    </span>{" "}
-                    {address.recipient_name}
-                  </p>
+                {/* Card Details */}
+                <div className="space-y-4 border-t border-[#EAE1D5] pt-5 text-sm leading-6">
+                  <div>
+                    <p className="mb-1 text-xs text-[#A48669]">
+                      تحویل‌گیرنده
+                    </p>
+                    <p className="font-medium text-[#49382B]">
+                      {address.recipient_name}
+                    </p>
+                  </div>
 
-                  <p>
-                    <span className="font-medium text-gray-800">
-                      موبایل:
-                    </span>{" "}
-                    <span dir="ltr" className="inline-block">
-                      {address.phone}
-                    </span>
-                  </p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="mb-1 text-xs text-[#A48669]">
+                        شماره موبایل
+                      </p>
+                      <p
+                        dir="ltr"
+                        className="text-left font-medium text-[#49382B]"
+                      >
+                        {address.phone}
+                      </p>
+                    </div>
 
-                  <p>
-                    <span className="font-medium text-gray-800">
-                      استان و شهر:
-                    </span>{" "}
-                    {address.province}، {address.city}
-                  </p>
+                    <div>
+                      <p className="mb-1 text-xs text-[#A48669]">
+                        استان و شهر
+                      </p>
+                      <p className="font-medium text-[#49382B]">
+                        {address.province}، {address.city}
+                      </p>
+                    </div>
+                  </div>
 
-                  <p>
-                    <span className="font-medium text-gray-800">
-                      نشانی:
-                    </span>{" "}
-                    {address.full_address}
-                  </p>
+                  <div>
+                    <p className="mb-1 text-xs text-[#A48669]">
+                      نشانی کامل
+                    </p>
+                    <p className="text-[#70543F]">
+                      {address.full_address}
+                    </p>
+                  </div>
 
-                  <p>
-                    <span className="font-medium text-gray-800">
-                      کد پستی:
-                    </span>{" "}
-                    <span dir="ltr" className="inline-block">
+                  <div>
+                    <p className="mb-1 text-xs text-[#A48669]">
+                      کد پستی
+                    </p>
+                    <p
+                      dir="ltr"
+                      className="text-right font-medium text-[#49382B]"
+                    >
                       {address.postal_code}
-                    </span>
-                  </p>
+                    </p>
+                  </div>
                 </div>
 
-                <div className="mt-5 flex gap-3 border-t border-gray-100 pt-4">
+                {/* Card Actions */}
+                <div className="mt-6 flex gap-3 border-t border-[#EAE1D5] pt-4">
                   <button
                     type="button"
                     onClick={() => openEditForm(address)}
                     disabled={saving || deletingId !== null}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    className="flex-1 rounded-xl border border-[#DCCFC0] px-4 py-2.5 text-sm font-medium text-[#70543F] transition hover:border-[#A48669] hover:bg-[#F0EAE1] disabled:opacity-50"
                   >
-                    ویرایش
+                    ویرایش آدرس
                   </button>
 
                   <button
@@ -520,7 +578,7 @@ export default function AddressesPage() {
                       deletingId !== null ||
                       String(deletingId) === String(address.id)
                     }
-                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    className="rounded-xl border border-[#E8D6D1] px-4 py-2.5 text-sm font-medium text-[#A45F52] transition hover:border-[#D8B6AD] hover:bg-[#FBF1EE] disabled:opacity-50"
                   >
                     {String(deletingId) === String(address.id)
                       ? "در حال حذف..."

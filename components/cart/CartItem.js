@@ -39,7 +39,6 @@ export default function CartItem({ item }) {
         throw new Error(data.error || "Unable to update cart");
       }
 
-      // Update Zustand only after successful server response
       if (newQuantity === 0) {
         setItems(
           useCartStore
@@ -74,81 +73,89 @@ export default function CartItem({ item }) {
   const itemTotal = item.price * item.quantity;
 
   return (
-    <article className="flex gap-5 border-b border-zinc-200 py-6">
-      <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-zinc-50">
-        <Image
-          src={item.image}
-          alt={item.title}
-          fill
-          sizes="112px"
-          className="object-contain p-4"
-        />
-      </div>
+    <article className="flex flex-col gap-4 border-b border-[#EAE1D5] py-6 last:border-b-0 sm:flex-row sm:items-center sm:gap-5">
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+      <div className="flex min-w-0 flex-1 gap-4">
+        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#F0EAE1] sm:h-28 sm:w-28">
+          <Image
+            src={item.image}
+            alt={item.title}
+            fill
+            sizes="112px"
+            className="object-contain p-4"
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-center">
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#A48669]">
             {item.category}
           </p>
 
-          <h2 className="mt-1 line-clamp-2 text-sm font-semibold leading-6 text-zinc-900">
+          <h2 className="line-clamp-2 text-sm font-semibold leading-6 text-[#49382B] sm:text-base">
             {item.title}
           </h2>
+
+          <p className="mt-2 text-xs text-[#9A8B7D]">
+            ${item.price.toFixed(2)} × {item.quantity}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-4 sm:justify-end sm:gap-7">
+
+        <div className="flex flex-col items-start sm:items-end">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-[#A48669]">
+            Total
+          </span>
+
+          <p className="mt-1 text-lg font-bold tabular-nums text-[#49382B]">
+            ${itemTotal.toFixed(2)}
+          </p>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center rounded-lg border border-zinc-200">
-            <button
-              type="button"
-              onClick={() => updateQuantity(item.quantity - 1)}
-              disabled={loading}
-              className="flex h-9 w-9 items-center justify-center text-lg text-zinc-600 transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label={`Decrease quantity of ${item.title}`}
-            >
-              −
-            </button>
-
-            <span className="flex h-9 min-w-10 items-center justify-center border-x border-zinc-200 text-sm font-medium">
-              {loading ? "..." : item.quantity}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => updateQuantity(item.quantity + 1)}
-              disabled={loading || item.quantity >= 100}
-              className="flex h-9 w-9 items-center justify-center text-lg text-zinc-600 transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label={`Increase quantity of ${item.title}`}
-            >
-              +
-            </button>
-          </div>
+        <div className="flex items-center rounded-xl border border-[#E3D8CA] bg-[#F7F4EE]">
 
           <button
             type="button"
-            onClick={() => updateQuantity(0)}
+            onClick={() => updateQuantity(item.quantity - 1)}
             disabled={loading}
-            className="text-xs font-medium text-red-500 transition hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-l-xl text-lg text-[#70543F] transition hover:bg-[#EAE1D5] disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={`Decrease quantity of ${item.title}`}
           >
-            Remove
+            −
+          </button>
+
+          <span className="flex h-9 min-w-10 items-center justify-center border-x border-[#E3D8CA] text-sm font-semibold tabular-nums text-[#49382B]">
+            {loading ? "..." : item.quantity}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => updateQuantity(item.quantity + 1)}
+            disabled={loading || item.quantity >= 100}
+            className="flex h-9 w-9 items-center justify-center rounded-r-xl text-lg text-[#70543F] transition hover:bg-[#EAE1D5] disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={`Increase quantity of ${item.title}`}
+          >
+            +
           </button>
         </div>
 
-        {error && (
-          <p className="mt-2 text-xs text-red-500">
-            {error}
-          </p>
-        )}
+        <button
+          type="button"
+          onClick={() => updateQuantity(0)}
+          disabled={loading}
+          className="text-xs font-medium text-[#A47769] transition hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Remove
+        </button>
       </div>
 
-      <div className="shrink-0 text-right">
-        <p className="text-xs text-zinc-400">
-          ${item.price.toFixed(2)} × {item.quantity}
+      {error && (
+        <p className="text-xs text-red-600 sm:absolute sm:mt-0">
+          {error}
         </p>
+      )}
 
-        <p className="mt-1 text-lg font-bold text-zinc-900">
-          ${itemTotal.toFixed(2)}
-        </p>
-      </div>
     </article>
   );
 }

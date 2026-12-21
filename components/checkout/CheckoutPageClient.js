@@ -53,8 +53,6 @@ export default function CheckoutPageClient({ user }) {
         );
       }
 
-      // The server has committed the order and emptied the database cart.
-      // Now clear the client-side cart.
       clearCart();
 
       setCreatedOrder(data.order);
@@ -72,183 +70,359 @@ export default function CheckoutPageClient({ user }) {
 
   if (!hasHydrated) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-6 py-16">
-        <div className="mx-auto max-w-3xl text-center text-sm text-zinc-500">
-          Loading checkout...
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F4EE] px-6 py-16">
+        <div className="text-center">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#E3D8CA] border-t-[#70543F]" />
+
+          <p className="mt-4 text-sm text-[#8F8174]">
+            Loading checkout...
+          </p>
         </div>
       </main>
     );
   }
 
-  // Show the success screen before checking whether the cart is empty.
+  // Success screen
   if (createdOrder) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-6 py-16 text-zinc-900">
-        <section className="mx-auto max-w-xl rounded-2xl border border-zinc-200 bg-white p-8 text-center">
-          <div className="text-4xl text-green-600">✓</div>
+      <main className="flex min-h-[80vh] items-center justify-center bg-[#F7F4EE] px-6 py-16">
 
-          <h1 className="mt-4 text-2xl font-bold">
+        <section className="w-full max-w-xl rounded-[28px] border border-[#EAE1D5] bg-[#FDFBF7] px-6 py-10 text-center shadow-[0_12px_40px_rgba(73,56,43,0.05)] sm:px-10">
+
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#E8EDE3] text-3xl font-semibold text-[#657A56]">
+            ✓
+          </div>
+
+          <p className="mt-7 text-xs font-semibold uppercase tracking-[0.22em] text-[#A48669]">
+            Order Confirmation
+          </p>
+
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#49382B] sm:text-3xl">
             Order Placed Successfully
           </h1>
 
-          <p className="mt-3 text-zinc-600">
+          <p className="mt-3 text-sm leading-7 text-[#8F8174]">
             Your order has been saved successfully.
+            Thank you for shopping with us.
           </p>
 
-          <div className="mt-6 rounded-xl bg-zinc-50 p-4 text-left">
-            <p>
-              Order ID: <strong>#{createdOrder.id}</strong>
-            </p>
+          <div className="mt-8 rounded-2xl border border-[#EAE1D5] bg-[#F7F4EE] p-5 text-left">
 
-            <p className="mt-2">
-              Total:{" "}
-              <strong>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm text-[#8F8174]">
+                Order ID
+              </span>
+
+              <strong className="text-sm font-semibold text-[#49382B]">
+                #{createdOrder.id}
+              </strong>
+            </div>
+
+            <div className="my-4 border-t border-[#E3D8CA]" />
+
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm text-[#8F8174]">
+                Total
+              </span>
+
+              <strong className="text-lg font-bold text-[#49382B]">
                 ${Number(createdOrder.totalAmount).toFixed(2)}
               </strong>
-            </p>
+            </div>
 
-            <p className="mt-2">
-              Status: <strong>{createdOrder.status}</strong>
+            <div className="my-4 border-t border-[#E3D8CA]" />
+
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm text-[#8F8174]">
+                Status
+              </span>
+
+              <span className="rounded-full bg-[#F0EAE1] px-3 py-1 text-xs font-semibold text-[#70543F]">
+                {createdOrder.status}
+              </span>
+            </div>
+
+          </div>
+
+          <div className="mt-5 rounded-xl bg-[#F0EAE1] px-4 py-3">
+            <p className="text-xs leading-6 text-[#806B58]">
+              Your order is pending. No payment has been processed.
             </p>
           </div>
 
-          <p className="mt-4 text-sm text-zinc-500">
-            Your order is pending. No payment has been processed.
-          </p>
-
           <Link
             href="/product"
-            className="mt-6 inline-block rounded-xl bg-zinc-900 px-6 py-3 text-sm font-medium text-white hover:bg-zinc-700"
+            className="mt-7 inline-flex w-full items-center justify-center rounded-xl bg-[#70543F] px-6 py-3.5 text-sm font-semibold text-white transition duration-300 hover:bg-[#513B2D] hover:shadow-lg hover:shadow-[#70543F]/10"
           >
             Continue Shopping
           </Link>
+
         </section>
       </main>
     );
   }
 
+  // Empty cart
   if (items.length === 0) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-6 py-16">
-        <section className="mx-auto max-w-3xl rounded-2xl border border-zinc-200 bg-white p-8 text-center">
-          <h1 className="text-2xl font-semibold text-zinc-900">
+      <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F4EE] px-6 py-16">
+
+        <section className="w-full max-w-xl rounded-[28px] border border-[#EAE1D5] bg-[#FDFBF7] p-8 text-center shadow-[0_12px_40px_rgba(73,56,43,0.04)]">
+
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#F0EAE1] text-3xl">
+            🛒
+          </div>
+
+          <h1 className="mt-6 text-2xl font-bold text-[#49382B]">
             Your cart is empty
           </h1>
 
-          <p className="mt-3 text-zinc-500">
+          <p className="mt-3 text-sm leading-7 text-[#8F8174]">
             Add products before proceeding to checkout.
           </p>
 
           <Link
             href="/product"
-            className="mt-6 inline-block rounded-xl bg-zinc-900 px-6 py-3 text-sm font-medium text-white hover:bg-zinc-700"
+            className="mt-7 inline-flex items-center justify-center rounded-xl bg-[#70543F] px-7 py-3.5 text-sm font-medium text-white transition hover:bg-[#513B2D]"
           >
             Continue Shopping
           </Link>
+
         </section>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-4 py-12 text-zinc-900">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-bold tracking-tight">
-          Review Your Order
-        </h1>
+    <main className="min-h-screen bg-[#F7F4EE]">
 
-        <p className="mt-2 text-zinc-500">
-          Check your details and products before continuing.
-        </p>
+      {/* Page Header */}
+      <section className="border-b border-[#EAE1D5] bg-[#F0EAE1]">
+        <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#A48669]">
+            Final Step
+          </p>
+
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#49382B] sm:text-4xl">
+            Review Your Order
+          </h1>
+
+          <p className="mt-3 max-w-xl text-sm leading-7 text-[#8F8174]">
+            Check your details and selected products before completing your order.
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center gap-3 text-xs font-medium text-[#806B58]">
+
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#70543F] text-white">
+                1
+              </span>
+              <span>Cart</span>
+            </div>
+
+            <span className="h-px w-8 bg-[#CDBBA8]" />
+
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#70543F] text-white">
+                2
+              </span>
+              <span>Checkout</span>
+            </div>
+
+            <span className="h-px w-8 bg-[#CDBBA8]" />
+
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#CDBBA8] bg-[#FDFBF7] text-[#806B58]">
+                3
+              </span>
+              <span>Confirmation</span>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* Checkout Content */}
+      <section className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14">
+
+        <div className="grid items-start gap-8 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px]">
+
           <div className="space-y-6">
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6">
-              <h2 className="text-lg font-semibold">
-                Customer Information
-              </h2>
 
-              <p className="mt-4">{user.name}</p>
+            {/* Customer Information */}
+            <section className="rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] p-6 shadow-[0_8px_30px_rgba(73,56,43,0.035)] sm:p-7">
 
-              <p className="mt-1 text-sm text-zinc-500">
-                {user.email}
-              </p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0EAE1] text-[#70543F]">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-5 w-5"
+                  >
+                    <circle cx="12" cy="8" r="3.5" />
+                    <path d="M5 20c0-3.8 2.8-6 7-6s7 2.2 7 6" />
+                  </svg>
+                </div>
+
+                <div>
+                  <h2 className="text-base font-semibold text-[#49382B]">
+                    Customer Information
+                  </h2>
+
+                  <p className="mt-1 text-xs text-[#9A8B7D]">
+                    Your account details
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+
+                <div className="rounded-xl bg-[#F7F4EE] p-4">
+                  <p className="text-xs text-[#9A8B7D]">
+                    Full Name
+                  </p>
+
+                  <p className="mt-2 text-sm font-semibold text-[#49382B]">
+                    {user.name}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#F7F4EE] p-4">
+                  <p className="text-xs text-[#9A8B7D]">
+                    Email Address
+                  </p>
+
+                  <p className="mt-2 break-all text-sm font-semibold text-[#49382B]">
+                    {user.email}
+                  </p>
+                </div>
+
+              </div>
             </section>
 
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6">
-              <h2 className="text-lg font-semibold">
-                Order Items ({totalQuantity})
-              </h2>
+            {/* Order Items */}
+            <section className="rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] p-6 shadow-[0_8px_30px_rgba(73,56,43,0.035)] sm:p-7">
 
-              <div className="mt-5 divide-y divide-zinc-200">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+
+                <div>
+                  <h2 className="text-base font-semibold text-[#49382B]">
+                    Order Items
+                  </h2>
+
+                  <p className="mt-1 text-xs text-[#9A8B7D]">
+                    {totalQuantity} {totalQuantity === 1 ? "item" : "items"} selected
+                  </p>
+                </div>
+
+                <span className="rounded-full bg-[#F0EAE1] px-3 py-1.5 text-xs font-semibold text-[#70543F]">
+                  {items.length} Products
+                </span>
+
+              </div>
+
+              <div className="mt-5 divide-y divide-[#EAE1D5]">
+
                 {items.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-4 py-4"
+                    className="flex items-center justify-between gap-4 py-5 first:pt-0 last:pb-0"
                   >
-                    <div>
-                      <p className="font-medium">
+
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm font-semibold leading-6 text-[#49382B]">
                         {item.title}
                       </p>
 
-                      <p className="mt-1 text-sm text-zinc-500">
+                      <p className="mt-1.5 text-xs text-[#9A8B7D]">
                         Quantity: {item.quantity}
                       </p>
                     </div>
 
-                    <p className="shrink-0 font-medium">
+                    <p className="shrink-0 text-sm font-bold tabular-nums text-[#70543F]">
                       ${(item.price * item.quantity).toFixed(2)}
                     </p>
+
                   </div>
                 ))}
+
               </div>
 
-              <Link
-                href="/cart"
-                className="mt-4 inline-block text-sm text-zinc-600 underline underline-offset-4 hover:text-black"
-              >
-                Edit Cart
-              </Link>
+              <div className="mt-6 border-t border-[#EAE1D5] pt-5">
+                <Link
+                  href="/cart"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-[#70543F] transition hover:text-[#49382B]"
+                >
+                  <span>Edit Cart</span>
+                  <span aria-hidden="true">←</span>
+                </Link>
+              </div>
+
             </section>
+
           </div>
 
-          <aside className="h-fit rounded-2xl border border-zinc-200 bg-white p-6">
-            <h2 className="text-lg font-semibold">
-              Order Summary
-            </h2>
+          {/* Order Summary */}
+          <aside className="h-fit rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] p-6 shadow-[0_8px_30px_rgba(73,56,43,0.035)] lg:sticky lg:top-28">
 
-            <div className="mt-6 space-y-4 text-sm">
-              <div className="flex justify-between gap-4">
-                <span className="text-zinc-500">
+            <div className="border-b border-[#EAE1D5] pb-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A48669]">
+                Your Purchase
+              </p>
+
+              <h2 className="mt-2 text-xl font-bold text-[#49382B]">
+                Order Summary
+              </h2>
+            </div>
+
+            <div className="mt-6 space-y-5 text-sm">
+
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[#8F8174]">
                   Items ({totalQuantity})
                 </span>
 
-                <span>${subtotal.toFixed(2)}</span>
+                <span className="font-semibold tabular-nums text-[#49382B]">
+                  ${subtotal.toFixed(2)}
+                </span>
               </div>
 
-              <div className="flex justify-between gap-4">
-                <span className="text-zinc-500">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[#8F8174]">
                   Shipping
                 </span>
 
-                <span>
+                <span className="font-medium text-[#70543F]">
                   {shipping === 0
                     ? "Free"
                     : `$${shipping.toFixed(2)}`}
                 </span>
               </div>
 
-              <div className="flex justify-between border-t border-zinc-200 pt-4 text-base font-semibold">
-                <span>Total</span>
-                <span>${total.toFixed(2)}</span>
-              </div>
+            </div>
+
+            <div className="my-6 border-t border-dashed border-[#DCCFBE]" />
+
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-semibold text-[#49382B]">
+                Total
+              </span>
+
+              <span className="text-2xl font-bold tabular-nums tracking-tight text-[#49382B]">
+                ${total.toFixed(2)}
+              </span>
             </div>
 
             <button
               type="button"
               onClick={handleCreateOrder}
               disabled={isSubmitting || items.length === 0}
-              className="mt-6 w-full rounded-xl bg-zinc-900 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-400"
+              className="mt-7 flex w-full items-center justify-center rounded-xl bg-[#70543F] px-5 py-3.5 text-sm font-semibold text-white transition duration-300 hover:bg-[#513B2D] hover:shadow-lg hover:shadow-[#70543F]/10 disabled:cursor-not-allowed disabled:bg-[#B9AA9A] disabled:shadow-none"
             >
               {isSubmitting ? "Creating Order..." : "Place Order"}
             </button>
@@ -256,21 +430,32 @@ export default function CheckoutPageClient({ user }) {
             {orderMessage && (
               <p
                 role="alert"
-                className={`mt-3 text-sm ${
-                  orderError ? "text-red-600" : "text-green-700"
+                className={`mt-4 rounded-xl px-4 py-3 text-xs leading-6 ${
+                  orderError
+                    ? "bg-red-50 text-red-700"
+                    : "bg-[#E8EDE3] text-[#657A56]"
                 }`}
               >
                 {orderMessage}
               </p>
             )}
 
-            <p className="mt-3 text-xs leading-5 text-zinc-500">
+            <p className="mt-4 text-xs leading-6 text-[#9A8B7D]">
               Your order will be saved with pending status.
               Payment is not processed yet.
             </p>
+
+            <div className="mt-6 rounded-xl bg-[#F0EAE1] px-4 py-3">
+              <p className="text-center text-[11px] leading-6 text-[#806B58]">
+                Your order details will be saved securely.
+              </p>
+            </div>
+
           </aside>
+
         </div>
-      </div>
+      </section>
+
     </main>
   );
 }
