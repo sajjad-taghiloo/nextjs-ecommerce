@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -6,6 +7,7 @@ import Link from "next/link";
 
 export default function LoginForm() {
   const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -27,14 +29,20 @@ export default function LoginForm() {
       });
 
       const data = await response.json();
+      
 
       if (!response.ok || !data.success) {
         setError(data.error || "Login failed. Please try again.");
         return;
       }
 
-      router.push("/");
+      // Redirect based on the user's database role
+      const destination =
+        data.user?.role === "admin" ? "/admin" : "/dashboard";
+
+      router.replace(destination);
       router.refresh();
+
     } catch (err) {
       console.error("Login error:", err);
       setError("An unexpected error occurred.");
@@ -52,9 +60,13 @@ export default function LoginForm() {
       )}
 
       <div>
-        <label htmlFor="email" className="block text-sm font-semibold text-[--mocha-900] mb-2">
+        <label
+          htmlFor="email"
+          className="block text-sm font-semibold text-[--mocha-900] mb-2"
+        >
           Email Address
         </label>
+
         <input
           type="email"
           id="email"
@@ -67,9 +79,13 @@ export default function LoginForm() {
       </div>
 
       <div>
-        <label htmlFor="password" className="block text-sm font-semibold text-[--mocha-900] mb-2">
+        <label
+          htmlFor="password"
+          className="block text-sm font-semibold text-[--mocha-900] mb-2"
+        >
           Password
         </label>
+
         <input
           type="password"
           id="password"

@@ -35,185 +35,207 @@ export default async function ProductPage({ searchParams }) {
   });
 
   return (
-    <main className="min-h-screen bg-[#F7F4EE] text-[#49382B]">
+    <main
+      dir="ltr"
+      className="min-h-screen bg-[#F7F4EE] text-[#49382B]"
+    >
+      <div className="mx-auto max-w-[1440px] px-5 py-5 sm:px-8 lg:px-12 lg:py-7">
 
-      {/* SHOP HERO */}
-
-      <section className="border-b border-[#E9E0D5] bg-[#F0EAE1]">
-
-        <div className="mx-auto max-w-[1440px] px-5 py-14 sm:px-8 sm:py-20 lg:px-16">
-
-          <div className="grid items-end gap-8 md:grid-cols-[1fr_auto]">
-
-            <div>
-
-              <div className="mb-5 flex items-center gap-3">
-
-                <span className="h-px w-9 bg-[#A48669]" />
-
-                <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-[#A48669]">
-                  Curated For You
-                </p>
-
-              </div>
-
-              <h1 className="text-4xl font-medium tracking-tight text-[#49382B] sm:text-6xl">
-                Our Collection
-                <span className="ml-2 font-normal italic text-[#A48669]">
-                  .
-                </span>
-              </h1>
-
-              <p className="mt-5 max-w-lg text-sm leading-8 text-[#8F7D6C]">
-                Explore thoughtfully selected products,
-                designed to bring quality, simplicity
-                and beauty into your everyday life.
-              </p>
-
-            </div>
-
-
-            <div className="flex items-center gap-3 md:pb-2">
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#DCCDBD] text-lg text-[#8B6E53]">
-                ✳
-              </div>
-
-              <div>
-
-                <p className="text-2xl font-medium tabular-nums text-[#49382B]">
-                  {products.length}
-                </p>
-
-                <p className="text-[10px] uppercase tracking-[0.16em] text-[#A08D79]">
-                  Selected Products
-                </p>
-
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      {/* PRODUCTS SECTION */}
-
-      <section className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8 sm:py-16 lg:px-16">
-
-        {/* Search & Filters */}
-
-        <div className="mb-12 rounded-[20px] border border-[#E9E0D5] bg-[#FDFBF7] p-5 shadow-[0_4px_20px_rgba(74,54,38,0.025)] sm:p-7">
-
-          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-
-            <div>
-
-              <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-[#A48669]">
-                Find Your Favorites
-              </p>
-
-              <h2 className="mt-2 text-lg font-semibold text-[#49382B]">
-                Discover something special.
-              </h2>
-
-            </div>
-
-            <p className="text-xs text-[#A39483]">
-              Search and filter our collection
-            </p>
-
-          </div>
-
-
-          <div className="border-t border-[#EEE6DC] pt-5">
-
-            <ProductFilters categories={categories} />
-
-          </div>
-
-        </div>
-
-
-        {/* Products Header */}
-
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        {/* PAGE HEADER */}
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#EAE1D5] pb-5">
 
           <div>
-
-            <p className="text-[10px] font-medium uppercase tracking-[0.25em] text-[#A48669]">
-              The Selection
+            <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#A48669]">
+              Curated Collection
             </p>
 
-            <h2 className="mt-2 text-2xl font-medium tracking-tight text-[#49382B] sm:text-3xl">
-              Explore Products
-            </h2>
+            <h1 className="text-2xl font-medium tracking-tight text-[#49382B] sm:text-3xl">
+              Discover Our Collection
+              <span className="ml-1 italic text-[#A48669]">.</span>
+            </h1>
 
+            <p className="mt-1.5 text-xs text-[#948372]">
+              Find something special for your everyday life.
+            </p>
           </div>
 
-          <p className="text-xs text-[#9A8978]">
-            Showing{" "}
-            <span className="font-semibold text-[#70543F]">
-              {filteredProducts.length}
-            </span>{" "}
-            of {products.length} products
-          </p>
+          <div className="text-right">
+            <p className="text-2xl font-medium tabular-nums">
+              {products.length.toString().padStart(2, "0")}
+            </p>
+            <p className="text-[9px] uppercase tracking-widest text-[#A48669]">
+              Total Products
+            </p>
+          </div>
 
         </div>
 
 
-        {/* Products Grid */}
+        {/* SHOP LAYOUT */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-8">
 
-        {filteredProducts.length > 0 ? (
+          {/* PRODUCTS AREA */}
+          <section className="min-w-0">
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {/* SEARCH BAR */}
+            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
-            {filteredProducts.map((product) => (
+              <div className="w-full sm:max-w-[420px]">
+                <ProductFilters categories={categories} />
+              </div>
 
-              <ProductCard
-                key={product.id}
-                product={product}
-              />
+              <p className="shrink-0 text-[11px] text-[#9A8978]">
+                Showing{" "}
+                <span className="font-semibold text-[#70543F]">
+                  {filteredProducts.length}
+                </span>
+                {" "}of {products.length} products
+              </p>
 
-            ))}
-
-          </div>
-
-        ) : (
-
-          /* Empty State */
-
-          <div className="rounded-[24px] border border-[#E9E0D5] bg-[#FDFBF7] px-6 py-20 text-center">
-
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F0EAE1] text-2xl text-[#A48669]">
-              ⌕
             </div>
 
-            <h3 className="mt-6 text-xl font-medium text-[#49382B]">
-              No products found
-            </h3>
+            {/* PRODUCTS GRID */}
+            {filteredProducts.length > 0 ? (
 
-            <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-[#9A8978]">
-              We couldn't find anything matching your search.
-              Try another keyword or explore our full collection.
-            </p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
 
-            <Link
-              href="/product"
-              className="mt-7 inline-flex rounded-full bg-[#70543F] px-7 py-3 text-sm font-medium text-[#F8F4ED] transition hover:bg-[#513B2D]"
-            >
-              View All Products
-            </Link>
+                {filteredProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                  />
+                ))}
 
-          </div>
+              </div>
 
-        )}
+            ) : (
 
-      </section>
+              <div className="rounded-2xl border border-[#E9E0D5] bg-[#FDFBF7] px-5 py-16 text-center">
 
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F0EAE1] text-2xl text-[#A48669]">
+                  ⌕
+                </div>
+
+                <h3 className="mt-5 text-lg font-semibold text-[#49382B]">
+                  No products found
+                </h3>
+
+                <p className="mx-auto mt-2 max-w-sm text-xs leading-7 text-[#9A8978]">
+                  We couldn't find anything matching your search.
+                  Try another keyword or explore our full collection.
+                </p>
+
+                <Link
+                  href="/product"
+                  className="mt-6 inline-flex rounded-full bg-[#70543F] px-6 py-3 text-xs font-medium text-white transition hover:bg-[#513B2D]"
+                >
+                  View All Products
+                </Link>
+
+              </div>
+
+            )}
+
+          </section>
+
+
+          {/* RIGHT SIDEBAR */}
+          <aside className="order-first lg:order-last lg:sticky lg:top-24">
+
+            <div className="rounded-2xl border border-[#E9E0D5] bg-[#FDFBF7] p-5 shadow-[0_3px_15px_rgba(74,54,38,0.025)]">
+
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#A48669]">
+                    Refine
+                  </p>
+                  <h2 className="mt-1 text-base font-semibold text-[#49382B]">
+                    Filters
+                  </h2>
+                </div>
+
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F0EAE1] text-[#70543F]">
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <path d="M4 7h16M7 12h10m-7 5h4" />
+                  </svg>
+                </span>
+              </div>
+
+              <div className="border-t border-[#EEE6DC] pt-4">
+                <p className="mb-3 text-xs font-semibold text-[#49382B]">
+                  Categories
+                </p>
+
+                <div className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
+                  <Link
+                    href="/product"
+                    className={`rounded-lg px-3 py-2 text-xs transition ${
+                      !category
+                        ? "bg-[#70543F] font-medium text-white"
+                        : "text-[#70543F] hover:bg-[#F0EAE1]"
+                    }`}
+                  >
+                    All Products
+                  </Link>
+
+                  {categories.map((item) => {
+                    const active =
+                      category.toLowerCase() === item.toLowerCase();
+
+                    return (
+                      <Link
+                        key={item}
+                        href={`/product?category=${encodeURIComponent(item)}`}
+                        className={`rounded-lg px-3 py-2 text-xs transition ${
+                          active
+                            ? "bg-[#70543F] font-medium text-white"
+                            : "text-[#70543F] hover:bg-[#F0EAE1]"
+                        }`}
+                      >
+                        {item}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-[#EEE6DC] pt-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-[#49382B]">
+                    Availability
+                  </p>
+                  <span className="text-[10px] text-[#A08D79]">
+                    All products
+                  </span>
+                </div>
+
+                <p className="mt-2 text-[11px] leading-6 text-[#9A8978]">
+                  Browse the complete collection and discover available items.
+                </p>
+              </div>
+
+              {(search || category) && (
+                <Link
+                  href="/product"
+                  className="mt-5 flex w-full items-center justify-center rounded-full border border-[#DCCDBD] py-2.5 text-xs font-medium text-[#70543F] transition hover:bg-[#F0EAE1]"
+                >
+                  Clear All Filters
+                </Link>
+              )}
+
+            </div>
+
+          </aside>
+
+        </div>
+      </div>
     </main>
   );
 }

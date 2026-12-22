@@ -1,237 +1,309 @@
 
+"use client";
+
 import Link from "next/link";
-import CartButton from "./CartButton";
-import LogoutButton from "./LogoutButton";
-import { getCurrentUser } from "@/lib/auth";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useCartStore } from "@/store/cartStore";
 
-const navigation = [
-  { href: "/", label: "Home" },
-  { href: "/product", label: "Shop" },
-  { href: "/about", label: "Our Story" },
-  { href: "/contactus", label: "Contact" },
-];
+export default function Navbar({ user, storeName = "My Store" }) {
+  const router = useRouter();
 
-export default async function Navbar() {
-  const user = await getCurrentUser();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  // دریافت تعداد کل محصولات از Zustand
+  const cartCount = useCartStore((state) =>
+    state.items.reduce(
+      (total, item) => total + (Number(item.quantity) || 0),
+      0
+    )
+  );
+
+  // جلوگیری از نمایش مقدار اشتباه قبل از بازیابی localStorage
+  useEffect(() => {
+    setHasHydrated(true);
+  }, []);
+
+  const dashboardHref =
+    user?.role === "admin" ? "/admin" : "/dashboard";
+
+  async function handleLogout() {
+    if (loggingOut) return;
+
+    try {
+      setLoggingOut(true);
+
+      const response = await fetch("/api/logout", {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Logout failed");
+      }
+
+      setMobileMenuOpen(false);
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert("Unable to logout. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  const navLinkClass =
+    "text-sm font-medium text-[#70543F] transition hover:text-[#49382B]";
+
+  const mobileLinkClass =
+    "rounded-lg px-4 py-3 text-sm text-[#70543F] transition hover:bg-[#F0EAE1]";
+
+  // کامپوننت نمایش سبد خرید
+  function CartLink({ mobile = false, onClick }) {
+    const count = hasHydrated ? cartCount : 0;
+
+    return (
+      <Link
+        href="/cart"
+        onClick={onClick}
+        aria-label={`Cart, ${count} items`}
+        className={`relative inline-flex items-center gap-2 font-medium text-[#70543F] transition hover:text-[#49382B] ${
+          mobile
+            ? "rounded-lg px-4 py-3 text-sm hover:bg-[#F0EAE1]"
+            : "text-sm"
+        }`}
+      >
+        {/* Cart Icon */}
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 8H6" />
+          <circle cx="10" cy="21" r="1" />
+          <circle cx="19" cy="21" r="1" />
+        </svg>
+
+        <span>Cart</span>
+
+        {/* Cart Badge */}
+        {count > 0 && (
+          <span
+            className="absolute -right-3 -top-2 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#70543F] px-1 text-[10px] font-bold leading-none text-white shadow-sm"
+          >
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+      </Link>
+    );
+  }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#E9E0D5] bg-[#F7F4EE]/95 backdrop-blur-xl">
+    <header
+      dir="ltr"
+      className="sticky top-0 z-50 border-b border-[#EAE1D5] bg-[#F7F4EE]/95 backdrop-blur-md"
+    >
+      <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
 
-      <nav className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-16">
+        {/* Logo */}
+        <Link href="/" className="...">
+  {storeName}
+</Link>
 
-        {/* LOGO */}
+        {/* Desktop Navigation */}
+        <nav className="hidden items-center gap-8 md:flex">
+          <Link href="/" className={navLinkClass}>
+            Home
+          </Link>
 
-        <Link
-          href="/"
-          className="group flex shrink-0 flex-col"
-        >
-          <span className="text-[23px] font-semibold tracking-[-0.07em] text-[#49382B] transition-colors group-hover:text-[#94775B]">
-            MY STORE<span className="text-[#A48669]">.</span>
-          </span>
+          <Link href="/product" className={navLinkClass}>
+            Products
+          </Link>
 
-          <span className="mt-0.5 text-[8px] uppercase tracking-[0.3em] text-[#A08D79]">
-            Everyday Essentials
-          </span>
-        </Link>
+          <Link href="/about" className={navLinkClass}>
+            About
+          </Link>
 
+          <Link href="/contactus" className={navLinkClass}>
+            Contact
+          </Link>
+        </nav>
 
-        {/* DESKTOP NAVIGATION */}
+        {/* Desktop Actions */}
+        <div className="hidden items-center gap-5 md:flex">
 
-        <div className="hidden items-center gap-9 lg:flex">
-
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group relative py-2 text-[13px] font-medium tracking-wide text-[#786858] transition-colors duration-300 hover:text-[#49382B]"
-            >
-              {item.label}
-
-              <span className="absolute -bottom-0.5 left-0 h-px w-0 bg-[#8B6E53] transition-all duration-300 group-hover:w-full" />
-            </Link>
-          ))}
-
-        </div>
-
-
-        {/* DESKTOP ACTIONS */}
-
-        <div className="hidden items-center gap-5 lg:flex">
-
-          <CartButton />
-
-          <div className="h-6 w-px bg-[#E3D8CB]" />
+          <CartLink />
 
           {user ? (
-
-            <div className="flex items-center gap-4">
-
+            <div className="flex items-center gap-3">
               <Link
-                href="/dashboard"
-                className="flex items-center gap-2 text-[13px] font-medium text-[#70543F] transition hover:text-[#A48669]"
+                href={dashboardHref}
+                className="rounded-full border border-[#D8C8B7] bg-[#FDFBF7] px-5 py-2.5 text-sm font-semibold text-[#49382B] transition hover:border-[#70543F] hover:bg-[#F0EAE1]"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EAE1D5] text-xs font-semibold text-[#70543F]">
-                  {user.name?.charAt(0)?.toUpperCase()}
-                </span>
-
-                <span className="max-w-[110px] truncate">
-                  {user.name}
-                </span>
+                {user.name || "My Account"}
               </Link>
 
-              <LogoutButton />
-
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="rounded-full border border-[#D8C8B7] px-5 py-2.5 text-sm font-semibold text-[#70543F] transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loggingOut ? "Logging out..." : "Logout"}
+              </button>
             </div>
-
           ) : (
-
-            <div className="flex items-center gap-4">
-
+            <div className="flex items-center gap-3">
               <Link
                 href="/login"
-                className="text-[13px] font-medium text-[#70543F] transition hover:text-[#A48669]"
+                className="text-sm font-medium text-[#70543F] transition hover:text-[#49382B]"
               >
                 Login
               </Link>
 
               <Link
                 href="/register"
-                className="rounded-full bg-[#70543F] px-5 py-2.5 text-[12px] font-medium text-[#F8F4ED] transition duration-300 hover:bg-[#513B2D]"
+                className="rounded-full bg-[#70543F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#49382B]"
               >
-                Get Started
+                Register
               </Link>
-
             </div>
-
           )}
-
         </div>
 
-
-        {/* MOBILE ACTIONS */}
-
-        <div className="flex items-center gap-4 lg:hidden">
-
-          <CartButton />
-
-          <details className="group relative">
-
-            <summary
-              aria-label="Open navigation menu"
-              className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-[#E5DACD] text-[#70543F] transition hover:bg-[#EAE1D5] [&::-webkit-details-marker]:hidden"
-            >
-
+        {/* Mobile Menu */}
+        <div className="relative md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#EAE1D5] text-[#49382B] transition hover:bg-[#F0EAE1]"
+          >
+            {mobileMenuOpen ? (
               <svg
-                className="h-5 w-5 transition-transform duration-300 group-open:rotate-90"
+                xmlns="http://www.w3.org/2000/svg"
+                width="21"
+                height="21"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.5"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="21"
+                height="21"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
                 strokeLinecap="round"
               >
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
+            )}
+          </button>
 
-            </summary>
+          {mobileMenuOpen && (
+            <div className="absolute right-0 top-14 w-64 rounded-2xl border border-[#EAE1D5] bg-[#FDFBF7] p-4 shadow-xl">
+              <nav className="flex flex-col gap-1">
+                <Link
+                  href="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={mobileLinkClass}
+                >
+                  Home
+                </Link>
 
+                <Link
+                  href="/products"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={mobileLinkClass}
+                >
+                  Products
+                </Link>
 
-            {/* MOBILE MENU */}
+                <Link
+                  href="/about"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={mobileLinkClass}
+                >
+                  About
+                </Link>
 
-            <div className="absolute right-0 top-[54px] z-50 w-[min(88vw,340px)] overflow-hidden rounded-2xl border border-[#E7DDD1] bg-[#F7F4EE] p-5 shadow-[0_20px_60px_rgba(70,48,31,0.12)]">
+                <Link
+                  href="/contact"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={mobileLinkClass}
+                >
+                  Contact
+                </Link>
 
-              <div className="mb-5 border-b border-[#E8DED2] pb-4">
+                <CartLink
+                  mobile
+                  onClick={() => setMobileMenuOpen(false)}
+                />
 
-                <p className="text-[10px] uppercase tracking-[0.25em] text-[#A48669]">
-                  Navigation
-                </p>
-
-                <p className="mt-2 text-lg font-medium text-[#49382B]">
-                  Explore our store.
-                </p>
-
-              </div>
-
-
-              <div className="flex flex-col">
-
-                {navigation.map((item, index) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="flex items-center justify-between border-b border-[#ECE4DA] py-4 text-sm font-medium text-[#70543F] transition hover:pl-2 hover:text-[#A48669]"
-                  >
-
-                    {item.label}
-
-                    <span className="text-xs text-[#B39B81]">
-                      0{index + 1}
-                    </span>
-
-                  </Link>
-                ))}
-
-              </div>
-
-
-              <div className="mt-5 border-t border-[#E8DED2] pt-5">
+                <div className="my-2 border-t border-[#EAE1D5]" />
 
                 {user ? (
-
-                  <div className="flex flex-col gap-4">
-
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-[#A08D79]">
-                        Signed in as
-                      </p>
-
-                      <p className="mt-1 text-sm font-medium text-[#49382B]">
-                        {user.name}
-                      </p>
-                    </div>
-
+                  <>
                     <Link
-                      href="/dashboard"
-                      className="text-sm font-medium text-[#70543F] hover:text-[#A48669]"
+                      href={dashboardHref}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="rounded-lg bg-[#F0EAE1] px-4 py-3 text-sm font-semibold text-[#49382B] transition hover:bg-[#EAE1D5]"
                     >
-                      My Dashboard →
+                      {user.name || "My Account"}
                     </Link>
 
-                    <LogoutButton />
-
-                  </div>
-
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className="rounded-lg px-4 py-3 text-left text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                    >
+                      {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+                  </>
                 ) : (
-
-                  <div className="flex flex-col gap-4">
-
+                  <>
                     <Link
                       href="/login"
-                      className="text-sm font-medium text-[#70543F]"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={mobileLinkClass}
                     >
-                      Login to your account
+                      Login
                     </Link>
 
                     <Link
                       href="/register"
-                      className="rounded-full bg-[#70543F] px-5 py-3 text-center text-sm font-medium text-[#F8F4ED] transition hover:bg-[#513B2D]"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="rounded-lg bg-[#70543F] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#49382B]"
                     >
-                      Create Account
+                      Register
                     </Link>
-
-                  </div>
-
+                  </>
                 )}
-
-              </div>
-
+              </nav>
             </div>
-
-          </details>
-
+          )}
         </div>
-
-      </nav>
-
+      </div>
     </header>
   );
 }
