@@ -6,9 +6,19 @@ export const useCartStore = create(
   persist(
     (set) => ({
       items: [],
+      appliedCoupon: null,
 
-      // جایگزینی کامل محصولات سبد خرید
-      setItems: (items) => set({ items }),
+      setItems: (items) =>
+        set({
+          items,
+          ...(items.length === 0 ? { appliedCoupon: null } : {}),
+        }),
+
+      setAppliedCoupon: (coupon) =>
+        set({ appliedCoupon: coupon }),
+
+      clearAppliedCoupon: () =>
+        set({ appliedCoupon: null }),
 
       addToCart: (product) =>
         set((state) => {
@@ -20,60 +30,59 @@ export const useCartStore = create(
             return {
               items: state.items.map((item) =>
                 item.id === product.id
-                  ? {
-                      ...item,
-                      quantity: item.quantity + 1,
-                    }
+                  ? { ...item, quantity: item.quantity + 1 }
                   : item
               ),
             };
           }
 
           return {
-            items: [
-              ...state.items,
-              {
-                ...product,
-                quantity: 1,
-              },
-            ],
+            items: [...state.items, { ...product, quantity: 1 }],
           };
         }),
 
       removeFromCart: (productId) =>
-        set((state) => ({
-          items: state.items.filter(
+        set((state) => {
+          const items = state.items.filter(
             (item) => item.id !== productId
-          ),
-        })),
+          );
+
+          return {
+            items,
+            ...(items.length === 0 ? { appliedCoupon: null } : {}),
+          };
+        }),
 
       increaseQuantity: (productId) =>
         set((state) => ({
           items: state.items.map((item) =>
             item.id === productId
-              ? {
-                  ...item,
-                  quantity: item.quantity + 1,
-                }
+              ? { ...item, quantity: item.quantity + 1 }
               : item
           ),
         })),
 
       decreaseQuantity: (productId) =>
-        set((state) => ({
-          items: state.items
+        set((state) => {
+          const items = state.items
             .map((item) =>
               item.id === productId
-                ? {
-                    ...item,
-                    quantity: item.quantity - 1,
-                  }
+                ? { ...item, quantity: item.quantity - 1 }
                 : item
             )
-            .filter((item) => item.quantity > 0),
-        })),
+            .filter((item) => item.quantity > 0);
 
-      clearCart: () => set({ items: [] }),
+          return {
+            items,
+            ...(items.length === 0 ? { appliedCoupon: null } : {}),
+          };
+        }),
+
+      clearCart: () =>
+        set({
+          items: [],
+          appliedCoupon: null,
+        }),
     }),
     {
       name: "shopping-cart",

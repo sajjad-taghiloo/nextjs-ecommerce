@@ -4,9 +4,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCartStore } from "@/store/cartStore";
+import CouponForm from "@/components/coupons/CouponForm";
 
 export default function CheckoutPageClient({ user }) {
   const items = useCartStore((state) => state.items);
+  const appliedCoupon = useCartStore(
+    (state) => state.appliedCoupon
+  );
   const clearCart = useCartStore((state) => state.clearCart);
 
   const [hasHydrated, setHasHydrated] = useState(false);
@@ -21,19 +25,32 @@ export default function CheckoutPageClient({ user }) {
   }, []);
 
   const totalQuantity = items.reduce(
-    (total, item) => total + item.quantity,
+    (total, item) => total + Number(item.quantity),
     0
   );
 
   const subtotal = items.reduce(
-    (total, item) => total + item.price * item.quantity,
+    (total, item) =>
+      total + Number(item.price) * Number(item.quantity),
     0
   );
 
   const shipping = 0;
-  const total = subtotal + shipping;
 
-  
+  // Coupon discount is only a preview.
+  // The server recalculates the final discount during order creation.
+  const discount = appliedCoupon
+    ? Math.min(
+        Number(appliedCoupon.discountAmount) || 0,
+        subtotal
+      )
+    : 0;
+
+  const total = Math.max(
+    0,
+    subtotal - discount + shipping
+  );
+
   async function handleCreateOrder() {
     if (isSubmitting || items.length === 0) return;
 
@@ -45,7 +62,13 @@ export default function CheckoutPageClient({ user }) {
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
         cache: "no-store",
+        body: JSON.stringify({
+          couponCode: appliedCoupon?.code || null,
+        }),
       });
 
       const data = await response.json();
@@ -68,7 +91,6 @@ export default function CheckoutPageClient({ user }) {
       clearCart();
       setStockError(null);
       setCreatedOrder(data.order);
-
     } catch (error) {
       console.error("Create order error:", error);
 
@@ -80,7 +102,6 @@ export default function CheckoutPageClient({ user }) {
       setIsSubmitting(false);
     }
   }
-
 
   if (!hasHydrated) {
     return (
@@ -98,11 +119,21 @@ export default function CheckoutPageClient({ user }) {
 
   // Success screen
   if (createdOrder) {
+    const orderSubtotal = Number(
+      createdOrder.subtotal ?? subtotal
+    );
+
+    const orderDiscount = Number(
+      createdOrder.discountAmount ?? 0
+    );
+
+    const orderTotal = Number(
+      createdOrder.totalAmount ?? 0
+    );
+
     return (
       <main className="flex min-h-[80vh] items-center justify-center bg-[#F7F4EE] px-6 py-16">
-
         <section className="w-full max-w-xl rounded-[28px] border border-[#EAE1D5] bg-[#FDFBF7] px-6 py-10 text-center shadow-[0_12px_40px_rgba(73,56,43,0.05)] sm:px-10">
-
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#E8EDE3] text-3xl font-semibold text-[#657A56]">
             ✓
           </div>
@@ -121,7 +152,6 @@ export default function CheckoutPageClient({ user }) {
           </p>
 
           <div className="mt-8 rounded-2xl border border-[#EAE1D5] bg-[#F7F4EE] p-5 text-left">
-
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm text-[#8F8174]">
                 Order ID
@@ -136,11 +166,40 @@ export default function CheckoutPageClient({ user }) {
 
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm text-[#8F8174]">
+                Subtotal
+              </span>
+
+              <strong className="text-sm font-semibold text-[#49382B]">
+                ${orderSubtotal.toFixed(2)}
+              </strong>
+            </div>
+
+            {orderDiscount > 0 && (
+              <>
+                <div className="mt-3 flex items-center justify-between gap-4">
+                  <span className="text-sm text-[#668268]">
+                    Discount
+                    {createdOrder.couponCode
+                      ? ` (${createdOrder.couponCode})`
+                      : ""}
+                  </span>
+
+                  <strong className="text-sm font-semibold text-[#668268]">
+                    -${orderDiscount.toFixed(2)}
+                  </strong>
+                </div>
+              </>
+            )}
+
+            <div className="my-4 border-t border-[#E3D8CA]" />
+
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm text-[#8F8174]">
                 Total
               </span>
 
               <strong className="text-lg font-bold text-[#49382B]">
-                ${Number(createdOrder.totalAmount).toFixed(2)}
+                ${orderTotal.toFixed(2)}
               </strong>
             </div>
 
@@ -155,7 +214,6 @@ export default function CheckoutPageClient({ user }) {
                 {createdOrder.status}
               </span>
             </div>
-
           </div>
 
           <div className="mt-5 rounded-xl bg-[#F0EAE1] px-4 py-3">
@@ -170,7 +228,6 @@ export default function CheckoutPageClient({ user }) {
           >
             Continue Shopping
           </Link>
-
         </section>
       </main>
     );
@@ -180,9 +237,7 @@ export default function CheckoutPageClient({ user }) {
   if (items.length === 0) {
     return (
       <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F4EE] px-6 py-16">
-
         <section className="w-full max-w-xl rounded-[28px] border border-[#EAE1D5] bg-[#FDFBF7] p-8 text-center shadow-[0_12px_40px_rgba(73,56,43,0.04)]">
-
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#F0EAE1] text-3xl">
             🛒
           </div>
@@ -201,7 +256,6 @@ export default function CheckoutPageClient({ user }) {
           >
             Continue Shopping
           </Link>
-
         </section>
       </main>
     );
@@ -209,11 +263,9 @@ export default function CheckoutPageClient({ user }) {
 
   return (
     <main className="min-h-screen bg-[#F7F4EE]">
-
       {/* Page Header */}
       <section className="border-b border-[#EAE1D5] bg-[#F0EAE1]">
         <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
-
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#A48669]">
             Final Step
           </p>
@@ -227,7 +279,6 @@ export default function CheckoutPageClient({ user }) {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3 text-xs font-medium text-[#806B58]">
-
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#70543F] text-white">
                 1
@@ -252,22 +303,16 @@ export default function CheckoutPageClient({ user }) {
               </span>
               <span>Confirmation</span>
             </div>
-
           </div>
-
         </div>
       </section>
 
       {/* Checkout Content */}
       <section className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14">
-
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px]">
-
           <div className="space-y-6">
-
             {/* Customer Information */}
             <section className="rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] p-6 shadow-[0_8px_30px_rgba(73,56,43,0.035)] sm:p-7">
-
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0EAE1] text-[#70543F]">
                   <svg
@@ -295,7 +340,6 @@ export default function CheckoutPageClient({ user }) {
               </div>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
-
                 <div className="rounded-xl bg-[#F7F4EE] p-4">
                   <p className="text-xs text-[#9A8B7D]">
                     Full Name
@@ -315,39 +359,34 @@ export default function CheckoutPageClient({ user }) {
                     {user.email}
                   </p>
                 </div>
-
               </div>
             </section>
 
             {/* Order Items */}
             <section className="rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] p-6 shadow-[0_8px_30px_rgba(73,56,43,0.035)] sm:p-7">
-
               <div className="flex flex-wrap items-center justify-between gap-3">
-
                 <div>
                   <h2 className="text-base font-semibold text-[#49382B]">
                     Order Items
                   </h2>
 
                   <p className="mt-1 text-xs text-[#9A8B7D]">
-                    {totalQuantity} {totalQuantity === 1 ? "item" : "items"} selected
+                    {totalQuantity}{" "}
+                    {totalQuantity === 1 ? "item" : "items"} selected
                   </p>
                 </div>
 
                 <span className="rounded-full bg-[#F0EAE1] px-3 py-1.5 text-xs font-semibold text-[#70543F]">
                   {items.length} Products
                 </span>
-
               </div>
 
               <div className="mt-5 divide-y divide-[#EAE1D5]">
-
                 {items.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-center justify-between gap-4 py-5 first:pt-0 last:pb-0"
                   >
-
                     <div className="min-w-0">
                       <p className="line-clamp-2 text-sm font-semibold leading-6 text-[#49382B]">
                         {item.title}
@@ -359,12 +398,13 @@ export default function CheckoutPageClient({ user }) {
                     </div>
 
                     <p className="shrink-0 text-sm font-bold tabular-nums text-[#70543F]">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      $
+                      {(
+                        Number(item.price) * Number(item.quantity)
+                      ).toFixed(2)}
                     </p>
-
                   </div>
                 ))}
-
               </div>
 
               <div className="mt-6 border-t border-[#EAE1D5] pt-5">
@@ -376,14 +416,11 @@ export default function CheckoutPageClient({ user }) {
                   <span aria-hidden="true">←</span>
                 </Link>
               </div>
-
             </section>
-
           </div>
 
           {/* Order Summary */}
           <aside className="h-fit rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] p-6 shadow-[0_8px_30px_rgba(73,56,43,0.035)] lg:sticky lg:top-28">
-
             <div className="border-b border-[#EAE1D5] pb-5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A48669]">
                 Your Purchase
@@ -395,7 +432,6 @@ export default function CheckoutPageClient({ user }) {
             </div>
 
             <div className="mt-6 space-y-5 text-sm">
-
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[#8F8174]">
                   Items ({totalQuantity})
@@ -418,7 +454,21 @@ export default function CheckoutPageClient({ user }) {
                 </span>
               </div>
 
+              {appliedCoupon && (
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-[#668268]">
+                    Discount ({appliedCoupon.code})
+                  </span>
+
+                  <span className="font-semibold tabular-nums text-[#668268]">
+                    -${discount.toFixed(2)}
+                  </span>
+                </div>
+              )}
             </div>
+
+            {/* Coupon Form */}
+            <CouponForm />
 
             <div className="my-6 border-t border-dashed border-[#DCCFBE]" />
 
@@ -438,10 +488,11 @@ export default function CheckoutPageClient({ user }) {
               disabled={isSubmitting || items.length === 0}
               className="mt-7 flex w-full items-center justify-center rounded-xl bg-[#70543F] px-5 py-3.5 text-sm font-semibold text-white transition duration-300 hover:bg-[#513B2D] hover:shadow-lg hover:shadow-[#70543F]/10 disabled:cursor-not-allowed disabled:bg-[#B9AA9A] disabled:shadow-none"
             >
-              {isSubmitting ? "Creating Order..." : "Place Order"}
+              {isSubmitting
+                ? "Creating Order..."
+                : "Place Order"}
             </button>
 
-            
             {orderMessage && (
               <div
                 role="alert"
@@ -492,7 +543,6 @@ export default function CheckoutPageClient({ user }) {
               </div>
             )}
 
-
             <p className="mt-4 text-xs leading-6 text-[#9A8B7D]">
               Your order will be saved with pending status.
               Payment is not processed yet.
@@ -503,12 +553,9 @@ export default function CheckoutPageClient({ user }) {
                 Your order details will be saved securely.
               </p>
             </div>
-
           </aside>
-
         </div>
       </section>
-
     </main>
   );
 }

@@ -1,8 +1,12 @@
 
 import { getCurrentUser } from "@/lib/auth";
 import pool from "@/lib/db";
+import {
+  normalizeCouponCode,
+  calculateCouponDiscount,
+} from "@/lib/coupons";
 
-export async function POST() {
+export async function POST(request) {
   let client;
   let transactionStarted = false;
 
@@ -20,13 +24,31 @@ export async function POST() {
       );
     }
 
+    // 2. Read optional coupon code
+    const body = await request.json().catch(() => ({}));
+    const submittedCouponCode = body?.couponCode;
+
+    const couponCode = submittedCouponCode
+      ? normalizeCouponCode(submittedCouponCode)
+      : null;
+
+    if (submittedCouponCode && !couponCode) {
+      return Response.json(
+        {
+          success: false,
+          error: "Invalid coupon code.",
+        },
+        { status: 400 }
+      );
+    }
+
     client = await pool.connect();
 
-    // 2. Start transaction
+    // 3. Start transaction
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // 3. Lock user's cart and cart items
+    // 4. Lock user's cart and cart items
     const cartResult = await client.query(
       `
       SELECT
@@ -50,7 +72,7 @@ export async function POST() {
 
     const cartId = cartResult.rows[0].cart_id;
 
-    // 4. Validate cart items
+    // 5. Validate cart items
     const cartItems = cartResult.rows.map((item) => {
       const productId = Number(item.product_id);
       const quantity = Number(item.quantity);
@@ -67,14 +89,17 @@ export async function POST() {
         throw error;
       }
 
-      return { productId, quantity };
+      return {
+        productId,
+        quantity,
+      };
     });
 
     const productIds = [
       ...new Set(cartItems.map((item) => item.productId)),
     ];
 
-    // 5. Lock products and read trusted data
+    // 6. Lock products and read trusted data
     const productsResult = await client.query(
       `
       SELECT
@@ -108,7 +133,7 @@ export async function POST() {
       ])
     );
 
-    // 6. Expire reservations for these products
+    // 7. Expire reservations for these products
     await client.query(
       `
       UPDATE inventory_reservations
@@ -122,7 +147,7 @@ export async function POST() {
       [productIds]
     );
 
-    // 7. Cancel pending orders whose reservations have expired
+    // 8. Cancel pending orders whose reservations have expired
     await client.query(
       `
       UPDATE orders o
@@ -146,7 +171,7 @@ export async function POST() {
       `
     );
 
-    // 8. Calculate active reservations
+    // 9. Calculate active reservations
     const reservedResult = await client.query(
       `
       SELECT
@@ -168,9 +193,7 @@ export async function POST() {
       ])
     );
 
-    // 9. Check available stock and prepare order items
-    
-    // 9. Check available stock and prepare order items
+    // 10. Check available stock and prepare order items
     const orderItems = cartItems.map((cartItem) => {
       const product = productsById.get(cartItem.productId);
 
@@ -226,42 +249,240 @@ export async function POST() {
       };
     });
 
-
-    // 10. Calculate order total on server
-    const totalInCents = orderItems.reduce(
-      (total, item) =>
-        total + item.priceInCents * item.quantity,
+    // 11. Calculate subtotal using trusted product prices
+    const subtotalInCents = orderItems.reduce(
+      (sum, item) =>
+        sum + item.priceInCents * item.quantity,
       0
     );
 
-    const totalAmount = (totalInCents / 100).toFixed(2);
+    const subtotalAmount = (
+      subtotalInCents / 100
+    ).toFixed(2);
 
-    // 11. Create pending order
+    // 12. Validate and calculate coupon discount
+    let coupon = null;
+    let discountInCents = 0;
+
+    if (couponCode) {
+      // Lock coupon row to prevent concurrent overuse.
+      const couponResult = await client.query(
+        `
+        SELECT *
+        FROM coupons
+        WHERE code = $1
+        FOR UPDATE
+        `,
+        [couponCode]
+      );
+
+      if (couponResult.rows.length === 0) {
+        const error = new Error(
+          "This coupon code does not exist."
+        );
+        error.status = 400;
+        error.code = "INVALID_COUPON";
+        throw error;
+      }
+
+      coupon = couponResult.rows[0];
+
+      const now = new Date();
+
+      if (!coupon.is_active) {
+        const error = new Error("This coupon is inactive.");
+        error.status = 400;
+        error.code = "COUPON_INACTIVE";
+        throw error;
+      }
+
+      if (new Date(coupon.starts_at) > now) {
+        const error = new Error(
+          "This coupon is not active yet."
+        );
+        error.status = 400;
+        error.code = "COUPON_NOT_STARTED";
+        throw error;
+      }
+
+      if (
+        coupon.expires_at &&
+        new Date(coupon.expires_at) <= now
+      ) {
+        const error = new Error("This coupon has expired.");
+        error.status = 400;
+        error.code = "COUPON_EXPIRED";
+        throw error;
+      }
+
+      if (
+        subtotalInCents <
+        Math.round(Number(coupon.min_order_amount) * 100)
+      ) {
+        const error = new Error(
+          `Minimum order amount for this coupon is $${Number(
+            coupon.min_order_amount
+          ).toFixed(2)}.`
+        );
+        error.status = 400;
+        error.code = "MINIMUM_ORDER_AMOUNT";
+        throw error;
+      }
+
+      // Count completed orders and pending orders
+      // that still have valid inventory reservations.
+      const usageResult = await client.query(
+        `
+        SELECT
+          COUNT(*)::int AS total_usage,
+          COUNT(*) FILTER (
+            WHERE o.user_id = $2
+          )::int AS user_usage
+        FROM orders o
+        WHERE o.coupon_id = $1
+          AND (
+            o.status IN (
+              'paid',
+              'processing',
+              'shipped',
+              'delivered',
+              'completed'
+            )
+            OR (
+              o.status = 'pending'
+              AND EXISTS (
+                SELECT 1
+                FROM inventory_reservations ir
+                WHERE ir.order_id = o.id
+                  AND ir.status = 'reserved'
+                  AND ir.expires_at > NOW()
+              )
+              AND NOT EXISTS (
+                SELECT 1
+                FROM inventory_reservations ir
+                WHERE ir.order_id = o.id
+                  AND (
+                    ir.status <> 'reserved'
+                    OR ir.expires_at <= NOW()
+                  )
+              )
+            )
+          )
+        `,
+        [coupon.id, user.id]
+      );
+
+      const totalUsage = Number(
+        usageResult.rows[0].total_usage
+      );
+
+      const userUsage = Number(
+        usageResult.rows[0].user_usage
+      );
+
+      if (
+        coupon.usage_limit !== null &&
+        totalUsage >= Number(coupon.usage_limit)
+      ) {
+        const error = new Error(
+          "This coupon has reached its usage limit."
+        );
+        error.status = 400;
+        error.code = "COUPON_USAGE_LIMIT";
+        throw error;
+      }
+
+      if (
+        userUsage >= Number(coupon.usage_limit_per_user)
+      ) {
+        const error = new Error(
+          "You have already used this coupon the maximum number of times."
+        );
+        error.status = 400;
+        error.code = "COUPON_USER_LIMIT";
+        throw error;
+      }
+
+      // Calculate discount on the server.
+      const couponForCalculation = {
+        discountType: coupon.discount_type,
+        discountValue: Number(coupon.discount_value),
+        maxDiscountAmount:
+          coupon.max_discount_amount === null
+            ? null
+            : Number(coupon.max_discount_amount),
+      };
+
+      const calculatedDiscount = calculateCouponDiscount(
+        couponForCalculation,
+        subtotalInCents / 100
+      );
+
+      discountInCents = Math.min(
+        subtotalInCents,
+        Math.max(
+          0,
+          Math.round(Number(calculatedDiscount) * 100)
+        )
+      );
+    }
+
+    // 13. Calculate final order total
+    const totalInCents =
+      subtotalInCents - discountInCents;
+
+    const discountAmount = (
+      discountInCents / 100
+    ).toFixed(2);
+
+    const totalAmount = (
+      totalInCents / 100
+    ).toFixed(2);
+
+    // 14. Create pending order
     const orderResult = await client.query(
       `
       INSERT INTO orders (
         user_id,
+        coupon_id,
+        coupon_code,
+        subtotal,
+        discount_amount,
         total_amount,
         status
       )
-      VALUES ($1, $2, 'pending')
+      VALUES ($1, $2, $3, $4, $5, $6, 'pending')
       RETURNING
         id,
         user_id,
+        coupon_id,
+        coupon_code,
+        subtotal,
+        discount_amount,
         total_amount,
         status,
         created_at
       `,
-      [user.id, totalAmount]
+      [
+        user.id,
+        coupon?.id ?? null,
+        coupon?.code ?? null,
+        subtotalAmount,
+        discountAmount,
+        totalAmount,
+      ]
     );
 
     const order = orderResult.rows[0];
 
+    // Keep the existing 30-minute reservation period.
     const reservationExpiryMinutes = 30;
 
-    // 12. Save order items and reserve stock
+    // 15. Save order items and reserve stock
     for (const item of orderItems) {
-      const itemPrice = (item.priceInCents / 100).toFixed(2);
+      const itemPrice = (
+        item.priceInCents / 100
+      ).toFixed(2);
 
       await client.query(
         `
@@ -311,7 +532,7 @@ export async function POST() {
       );
     }
 
-    // 13. Empty database cart
+    // 16. Empty database cart
     await client.query(
       `
       DELETE FROM cart_items
@@ -329,7 +550,7 @@ export async function POST() {
       [cartId]
     );
 
-    // 14. Commit transaction
+    // 17. Commit transaction
     await client.query("COMMIT");
     transactionStarted = false;
 
@@ -340,6 +561,10 @@ export async function POST() {
         order: {
           id: order.id,
           userId: order.user_id,
+          couponId: order.coupon_id,
+          couponCode: order.coupon_code,
+          subtotal: Number(order.subtotal),
+          discountAmount: Number(order.discount_amount),
           totalAmount: Number(order.total_amount),
           status: order.status,
           createdAt: order.created_at,
@@ -356,12 +581,15 @@ export async function POST() {
       },
       { status: 201 }
     );
-   } catch (error) {
+  } catch (error) {
     if (client && transactionStarted) {
       try {
         await client.query("ROLLBACK");
       } catch (rollbackError) {
-        console.error("Order rollback error:", rollbackError);
+        console.error(
+          "Order rollback error:",
+          rollbackError
+        );
       }
     }
 
@@ -408,8 +636,12 @@ export async function GET() {
       `
       SELECT
         o.id,
-        o.user_id,
-        o.total_amount,
+        o.user_id AS "userId",
+        o.coupon_id AS "couponId",
+        o.coupon_code AS "couponCode",
+        o.subtotal,
+        o.discount_amount AS "discountAmount",
+        o.total_amount AS "totalAmount",
         o.status,
         o.created_at AS "createdAt",
 
@@ -445,7 +677,9 @@ export async function GET() {
       success: true,
       orders: result.rows.map((order) => ({
         ...order,
-        totalAmount: Number(order.total_amount),
+        subtotal: Number(order.subtotal),
+        discountAmount: Number(order.discountAmount),
+        totalAmount: Number(order.totalAmount),
       })),
     });
   } catch (error) {

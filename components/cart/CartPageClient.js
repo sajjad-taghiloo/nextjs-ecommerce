@@ -11,10 +11,25 @@ export default function CartPageClient() {
   const items = useCartStore((state) => state.items);
   const setItems = useCartStore((state) => state.setItems);
 
+  const appliedCoupon = useCartStore(
+    (state) => state.appliedCoupon
+  );
+  const setAppliedCoupon = useCartStore(
+    (state) => state.setAppliedCoupon
+  );
+  const clearAppliedCoupon = useCartStore(
+    (state) => state.clearAppliedCoupon
+  );
+
+  const [couponCode, setCouponCode] = useState("");
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState("");
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
+  // Load cart from database
   useEffect(() => {
     let isMounted = true;
 
@@ -39,14 +54,19 @@ export default function CartPageClient() {
         }
 
         if (isMounted) {
-          // دیتابیس منبع اصلی اطلاعات سبد خرید است.
           setItems(data.items);
+
+          if (data.items.length === 0) {
+            clearAppliedCoupon();
+          }
         }
       } catch (error) {
         console.error("Load cart error:", error);
 
         if (isMounted) {
-          setError("دریافت اطلاعات سبد خرید انجام نشد. دوباره تلاش کن.");
+          setError(
+            "دریافت اطلاعات سبد خرید انجام نشد. دوباره تلاش کن."
+          );
         }
       } finally {
         if (isMounted) {
@@ -60,17 +80,129 @@ export default function CartPageClient() {
     return () => {
       isMounted = false;
     };
-  }, [setItems, retry]);
+  }, [setItems, clearAppliedCoupon, retry]);
 
   const totalQuantity = items.reduce(
-    (total, item) => total + item.quantity,
+    (total, item) => total + Number(item.quantity || 0),
     0
   );
 
   const subtotal = items.reduce(
-    (total, item) => total + item.price * item.quantity,
+    (total, item) =>
+      total +
+      Number(item.price || 0) * Number(item.quantity || 0),
     0
   );
+
+  // Apply coupon
+  async function handleApplyCoupon() {
+    const code = couponCode.trim().toUpperCase();
+
+    if (!code) {
+      setCouponError("Please enter a discount code.");
+      return;
+    }
+
+    try {
+      setIsApplyingCoupon(true);
+      setCouponError("");
+
+      const response = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Invalid coupon code.");
+      }
+
+      if (!data.coupon) {
+        throw new Error("Invalid coupon response.");
+      }
+
+      setAppliedCoupon(data.coupon);
+      setCouponCode(data.coupon.code || code);
+      setCouponError("");
+    } catch (error) {
+      setCouponError(error.message);
+    } finally {
+      setIsApplyingCoupon(false);
+    }
+  }
+
+  // Remove coupon
+  function handleRemoveCoupon() {
+    clearAppliedCoupon();
+    setCouponCode("");
+    setCouponError("");
+  }
+
+  // Revalidate coupon whenever cart contents change.
+  const cartSignature = JSON.stringify(
+    items.map((item) => ({
+      id: item.id,
+      quantity: item.quantity,
+      price: item.price,
+    }))
+  );
+
+  useEffect(() => {
+    if (!appliedCoupon?.code || isLoading || items.length === 0) {
+      return;
+    }
+
+    let isMounted = true;
+
+    async function revalidateCoupon() {
+      try {
+        setCouponError("");
+
+        const response = await fetch("/api/coupons/validate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            code: appliedCoupon.code,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success || !data.coupon) {
+          throw new Error(data.error || "Coupon is no longer valid.");
+        }
+
+        if (isMounted) {
+          setAppliedCoupon(data.coupon);
+        }
+      } catch (error) {
+        if (isMounted) {
+          clearAppliedCoupon();
+          setCouponCode("");
+          setCouponError(error.message);
+        }
+      }
+    }
+
+    revalidateCoupon();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    cartSignature,
+    appliedCoupon?.code,
+    isLoading,
+    items.length,
+    setAppliedCoupon,
+    clearAppliedCoupon,
+  ]);
 
   if (isLoading) {
     return (
@@ -194,6 +326,13 @@ export default function CartPageClient() {
           <CartSummary
             totalQuantity={totalQuantity}
             subtotal={subtotal}
+            couponCode={couponCode}
+            setCouponCode={setCouponCode}
+            onApplyCoupon={handleApplyCoupon}
+            onRemoveCoupon={handleRemoveCoupon}
+            appliedCoupon={appliedCoupon}
+            isApplyingCoupon={isApplyingCoupon}
+            couponError={couponError}
           />
         </div>
       </section>
