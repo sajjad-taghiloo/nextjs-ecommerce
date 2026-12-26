@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCartStore } from "@/store/cartStore";
 import CartItem from "./CartItem";
@@ -8,6 +9,58 @@ import CartSummary from "./CartSummary";
 
 export default function CartPageClient() {
   const items = useCartStore((state) => state.items);
+  const setItems = useCartStore((state) => state.setItems);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadCart() {
+      try {
+        setIsLoading(true);
+        setError("");
+
+        const response = await fetch("/api/cart", {
+          method: "GET",
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "Unable to load cart");
+        }
+
+        if (!Array.isArray(data.items)) {
+          throw new Error("Invalid cart response");
+        }
+
+        if (isMounted) {
+          // دیتابیس منبع اصلی اطلاعات سبد خرید است.
+          setItems(data.items);
+        }
+      } catch (error) {
+        console.error("Load cart error:", error);
+
+        if (isMounted) {
+          setError("دریافت اطلاعات سبد خرید انجام نشد. دوباره تلاش کن.");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadCart();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [setItems, retry]);
 
   const totalQuantity = items.reduce(
     (total, item) => total + item.quantity,
@@ -19,12 +72,47 @@ export default function CartPageClient() {
     0
   );
 
+  if (isLoading) {
+    return (
+      <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F4EE] px-6">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#E3D8CA] border-t-[#70543F]" />
+          <p className="mt-5 text-sm text-[#8F8174]">
+            Loading your cart...
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F4EE] px-6 py-16">
+        <section className="w-full max-w-xl rounded-[28px] border border-[#EAE1D5] bg-[#FDFBF7] px-6 py-14 text-center shadow-sm">
+          <h1 className="text-2xl font-bold text-[#49382B]">
+            Unable to load your cart
+          </h1>
+
+          <p className="mt-3 text-sm text-[#8F8174]">
+            {error}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setRetry((value) => value + 1)}
+            className="mt-8 rounded-xl bg-[#70543F] px-8 py-3.5 text-sm font-medium text-white transition hover:bg-[#513B2D]"
+          >
+            Try Again
+          </button>
+        </section>
+      </main>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F4EE] px-6 py-16">
-
         <section className="flex w-full max-w-xl flex-col items-center rounded-[28px] border border-[#EAE1D5] bg-[#FDFBF7] px-6 py-14 text-center shadow-[0_12px_40px_rgba(73,56,43,0.04)] sm:px-12">
-
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#F0EAE1] text-3xl">
             🛒
           </div>
@@ -44,11 +132,10 @@ export default function CartPageClient() {
 
           <Link
             href="/product"
-            className="mt-8 inline-flex items-center justify-center rounded-xl bg-[#70543F] px-8 py-3.5 text-sm font-medium text-white transition duration-300 hover:bg-[#513B2D] hover:shadow-lg hover:shadow-[#70543F]/10"
+            className="mt-8 inline-flex items-center justify-center rounded-xl bg-[#70543F] px-8 py-3.5 text-sm font-medium text-white transition duration-300 hover:bg-[#513B2D]"
           >
             Continue Shopping
           </Link>
-
         </section>
       </main>
     );
@@ -56,16 +143,13 @@ export default function CartPageClient() {
 
   return (
     <main className="min-h-screen bg-[#F7F4EE]">
-
       <section className="border-b border-[#EAE1D5] bg-[#F0EAE1]">
         <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
-
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#A48669]">
             Your Selection
           </p>
 
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-[#49382B] sm:text-4xl">
                 Your Cart
@@ -85,17 +169,13 @@ export default function CartPageClient() {
                 {totalQuantity}
               </p>
             </div>
-
           </div>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14">
-
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px]">
-
           <div className="rounded-[24px] border border-[#EAE1D5] bg-[#FDFBF7] px-5 shadow-[0_8px_30px_rgba(73,56,43,0.035)] sm:px-7">
-
             <div className="border-b border-[#EAE1D5] py-5">
               <h2 className="text-base font-semibold text-[#49382B]">
                 Cart Items
@@ -107,22 +187,16 @@ export default function CartPageClient() {
             </div>
 
             {items.map((item) => (
-              <CartItem
-                key={item.id}
-                item={item}
-              />
+              <CartItem key={item.id} item={item} />
             ))}
-
           </div>
 
           <CartSummary
             totalQuantity={totalQuantity}
             subtotal={subtotal}
           />
-
         </div>
       </section>
-
     </main>
   );
 }

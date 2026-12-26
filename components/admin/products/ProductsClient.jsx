@@ -3,22 +3,22 @@
 
 import { useEffect, useMemo, useState } from "react";
 import AdminStatCard from "@/components/admin/AdminStatCard";
-import {
-  mockProducts,
-  productCategories,
-  productStatuses,
-} from "@/lib/admin/mock-products";
+import { productStatuses } from "@/lib/admin/mock-products";
 
 const ITEMS_PER_PAGE = 8;
 
 const initialForm = {
   name: "",
   sku: "",
-  category: productCategories[0],
+  category: "",
   price: "",
   stock: "",
   status: "active",
 };
+
+// --------------------------------------------------
+// Helper Functions
+// --------------------------------------------------
 
 function formatPrice(price) {
   return new Intl.NumberFormat("en-US", {
@@ -56,6 +56,10 @@ function getStatusInfo(status) {
   return statuses[status] || statuses.draft;
 }
 
+// --------------------------------------------------
+// Status Badge
+// --------------------------------------------------
+
 function StatusBadge({ status }) {
   const info = getStatusInfo(status);
 
@@ -68,12 +72,18 @@ function StatusBadge({ status }) {
   );
 }
 
+// --------------------------------------------------
+// Product Modal
+// --------------------------------------------------
+
 function ProductModal({
   open,
   onClose,
   onSubmit,
   editingProduct,
   products,
+  categories,
+  saving,
 }) {
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
@@ -93,9 +103,12 @@ function ProductModal({
         status: editingProduct.status,
       });
     } else {
-      setForm(initialForm);
+      setForm({
+        ...initialForm,
+        category: categories[0] || "",
+      });
     }
-  }, [open, editingProduct]);
+  }, [open, editingProduct, categories]);
 
   if (!open) return null;
 
@@ -106,7 +119,7 @@ function ProductModal({
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
 
@@ -138,6 +151,11 @@ function ProductModal({
       return;
     }
 
+    if (!form.category) {
+      setError("Please select a category.");
+      return;
+    }
+
     const duplicateSku = products.some(
       (product) =>
         product.sku.toLowerCase() === sku.toLowerCase() &&
@@ -155,14 +173,22 @@ function ProductModal({
       status = "out_of_stock";
     }
 
-    onSubmit({
-      name,
-      sku,
-      category: form.category,
-      price,
-      stock,
-      status,
-    });
+    try {
+      const result = await onSubmit({
+        name,
+        sku,
+        category: form.category,
+        price,
+        stock,
+        status,
+      });
+
+      if (result?.error) {
+        setError(result.error);
+      }
+    } catch (error) {
+      setError(error.message || "Something went wrong.");
+    }
   }
 
   const inputClass =
@@ -174,7 +200,9 @@ function ProductModal({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !saving) {
+          onClose();
+        }
       }}
     >
       <div
@@ -200,8 +228,9 @@ function ProductModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={saving}
             aria-label="Close modal"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
           >
             ×
           </button>
@@ -211,6 +240,7 @@ function ProductModal({
           <div className="grid gap-5 sm:grid-cols-2">
             <label className={labelClass}>
               Product Name
+
               <input
                 autoFocus
                 type="text"
@@ -221,11 +251,13 @@ function ProductModal({
                 placeholder="e.g. Premium Leather Bag"
                 className={inputClass}
                 maxLength={120}
+                required
               />
             </label>
 
             <label className={labelClass}>
               SKU
+
               <input
                 type="text"
                 value={form.sku}
@@ -235,19 +267,26 @@ function ProductModal({
                 placeholder="e.g. BAG-1001"
                 className={inputClass}
                 maxLength={40}
+                required
               />
             </label>
 
             <label className={labelClass}>
               Category
+
               <select
                 value={form.category}
                 onChange={(event) =>
                   updateField("category", event.target.value)
                 }
                 className={inputClass}
+                required
               >
-                {productCategories.map((category) => (
+                <option value="" disabled>
+                  Select category
+                </option>
+
+                {categories.map((category) => (
                   <option key={category} value={category}>
                     {category}
                   </option>
@@ -257,6 +296,7 @@ function ProductModal({
 
             <label className={labelClass}>
               Price (USD)
+
               <input
                 type="number"
                 min="0"
@@ -267,11 +307,13 @@ function ProductModal({
                 }
                 placeholder="0.00"
                 className={inputClass}
+                required
               />
             </label>
 
             <label className={labelClass}>
               Stock Quantity
+
               <input
                 type="number"
                 min="0"
@@ -282,11 +324,13 @@ function ProductModal({
                 }
                 placeholder="0"
                 className={inputClass}
+                required
               />
             </label>
 
             <label className={labelClass}>
               Status
+
               <select
                 value={form.status}
                 onChange={(event) =>
@@ -316,16 +360,22 @@ function ProductModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              disabled={saving}
+              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
             >
               Cancel
             </button>
 
             <button
               type="submit"
-              className="rounded-xl bg-[#172033] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#26344F]"
+              disabled={saving}
+              className="rounded-xl bg-[#172033] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#26344F] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {editingProduct ? "Save Changes" : "Create Product"}
+              {saving
+                ? "Saving..."
+                : editingProduct
+                  ? "Save Changes"
+                  : "Create Product"}
             </button>
           </div>
         </form>
@@ -333,6 +383,10 @@ function ProductModal({
     </div>
   );
 }
+
+// --------------------------------------------------
+// Search Icon
+// --------------------------------------------------
 
 function SearchIcon() {
   return (
@@ -349,7 +403,29 @@ function SearchIcon() {
   );
 }
 
-function ProductTable({ products, onEdit, onDelete }) {
+// --------------------------------------------------
+// Product Table
+// --------------------------------------------------
+
+function ProductTable({
+  products,
+  onEdit,
+  onDelete,
+  loading,
+  deletingId,
+}) {
+  if (loading) {
+    return (
+      <div className="px-6 py-16 text-center">
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-[#B99A65]" />
+
+        <p className="mt-4 text-sm text-slate-500">
+          Loading products...
+        </p>
+      </div>
+    );
+  }
+
   if (products.length === 0) {
     return (
       <div className="px-6 py-16 text-center">
@@ -409,6 +485,7 @@ function ProductTable({ products, onEdit, onDelete }) {
                     <p className="max-w-[210px] truncate text-sm font-semibold text-slate-800">
                       {product.name}
                     </p>
+
                     <p className="mt-1 text-xs text-slate-400">
                       ID: {product.id}
                     </p>
@@ -440,6 +517,7 @@ function ProductTable({ products, onEdit, onDelete }) {
                 >
                   {product.stock}
                 </span>
+
                 <span className="ml-1 text-xs text-slate-400">
                   units
                 </span>
@@ -466,9 +544,12 @@ function ProductTable({ products, onEdit, onDelete }) {
                   <button
                     type="button"
                     onClick={() => onDelete(product)}
-                    className="rounded-lg px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                    disabled={deletingId === product.id}
+                    className="rounded-lg px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Delete
+                    {deletingId === product.id
+                      ? "Deleting..."
+                      : "Delete"}
                   </button>
                 </div>
               </td>
@@ -480,34 +561,115 @@ function ProductTable({ products, onEdit, onDelete }) {
   );
 }
 
-export default function ProductsClient() {
-  const [products, setProducts] = useState(mockProducts);
+// --------------------------------------------------
+// Products Client
+// --------------------------------------------------
 
+export default function ProductsClient() {
+  // Products from PostgreSQL
+  const [products, setProducts] = useState([]);
+
+  // Request states
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [pageError, setPageError] = useState("");
+
+  // Filters and sorting
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
 
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+
+  // Categories from actual products
+  const categories = useMemo(() => {
+    return [
+      ...new Set(products.map((product) => product.category)),
+    ]
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+  }, [products]);
+
+  // --------------------------------------------------
+  // Fetch Products
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchProducts() {
+      try {
+        setIsLoading(true);
+        setPageError("");
+
+        const response = await fetch("/api/admin/products", {
+          method: "GET",
+          signal: controller.signal,
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.error || "Failed to fetch products"
+          );
+        }
+
+        setProducts(data.products);
+      } catch (error) {
+        if (error.name === "AbortError") return;
+
+        console.error("Fetch products error:", error);
+
+        setPageError(
+          error.message || "Failed to load products."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    fetchProducts();
+
+    return () => controller.abort();
+  }, []);
+
+  // --------------------------------------------------
+  // Statistics
+  // --------------------------------------------------
 
   const stats = useMemo(() => {
     return {
       total: products.length,
+
       active: products.filter(
         (product) => product.status === "active"
       ).length,
+
       outOfStock: products.filter(
         (product) => product.status === "out_of_stock"
       ).length,
+
       lowStock: products.filter(
         (product) =>
           product.stock > 0 && product.stock <= 5
       ).length,
     };
   }, [products]);
+
+  // --------------------------------------------------
+  // Search, Filter and Sort
+  // --------------------------------------------------
 
   const filteredProducts = useMemo(() => {
     let result = [...products];
@@ -568,7 +730,17 @@ export default function ProductsClient() {
     }
 
     return result;
-  }, [products, search, categoryFilter, statusFilter, sortBy]);
+  }, [
+    products,
+    search,
+    categoryFilter,
+    statusFilter,
+    sortBy,
+  ]);
+
+  // --------------------------------------------------
+  // Pagination
+  // --------------------------------------------------
 
   const totalPages = Math.max(
     1,
@@ -592,6 +764,10 @@ export default function ProductsClient() {
     }
   }, [currentPage, totalPages]);
 
+  // --------------------------------------------------
+  // Modal Actions
+  // --------------------------------------------------
+
   function openCreateModal() {
     setEditingProduct(null);
     setModalOpen(true);
@@ -603,56 +779,132 @@ export default function ProductsClient() {
   }
 
   function closeModal() {
+    if (isSaving) return;
+
     setModalOpen(false);
     setEditingProduct(null);
   }
 
-  function handleSaveProduct(formData) {
-    if (editingProduct) {
-      setProducts((current) =>
-        current.map((product) =>
-          product.id === editingProduct.id
-            ? { ...product, ...formData }
-            : product
-        )
-      );
-    } else {
-      setProducts((current) => {
-        const nextId =
-          Math.max(1000, ...current.map((item) => item.id)) + 1;
+  // --------------------------------------------------
+  // Create and Update Product
+  // --------------------------------------------------
 
-        const newProduct = {
-          id: nextId,
-          ...formData,
-          createdAt: new Date().toISOString().slice(0, 10),
-        };
+  async function handleSaveProduct(formData) {
+    try {
+      setIsSaving(true);
+      setPageError("");
 
-        return [newProduct, ...current];
+      const isEditing = Boolean(editingProduct);
+
+      const url = isEditing
+        ? `/api/admin/products/${editingProduct.id}`
+        : "/api/admin/products";
+
+      const response = await fetch(url, {
+        method: isEditing ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
       });
 
-      setCurrentPage(1);
-    }
+      const data = await response.json();
 
-    closeModal();
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error || "Failed to save product"
+        );
+      }
+
+      const savedProduct = data.product;
+
+      if (isEditing) {
+        setProducts((current) =>
+          current.map((product) =>
+            product.id === savedProduct.id
+              ? savedProduct
+              : product
+          )
+        );
+      } else {
+        setProducts((current) => [
+          savedProduct,
+          ...current,
+        ]);
+
+        setCurrentPage(1);
+      }
+
+      setModalOpen(false);
+      setEditingProduct(null);
+
+      return { success: true };
+    } catch (error) {
+      console.error("Save product error:", error);
+
+      return {
+        error: error.message || "Failed to save product.",
+      };
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  function handleDeleteProduct(product) {
+  // --------------------------------------------------
+  // Delete Product
+  // --------------------------------------------------
+
+  async function handleDeleteProduct(product) {
     const confirmed = window.confirm(
       `Are you sure you want to delete "${product.name}"?`
     );
 
     if (!confirmed) return;
 
-    setProducts((current) =>
-      current.filter((item) => item.id !== product.id)
-    );
+    try {
+      setDeletingId(product.id);
+      setPageError("");
+
+      const response = await fetch(
+        `/api/admin/products/${product.id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error || "Failed to delete product"
+        );
+      }
+
+      setProducts((current) =>
+        current.filter((item) => item.id !== product.id)
+      );
+    } catch (error) {
+      console.error("Delete product error:", error);
+
+      setPageError(
+        error.message || "Failed to delete product."
+      );
+    } finally {
+      setDeletingId(null);
+    }
   }
+
+  // --------------------------------------------------
+  // UI
+  // --------------------------------------------------
 
   const selectClass =
     "rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-700 outline-none transition focus:border-[#B99A65] focus:ring-4 focus:ring-[#B99A65]/10";
 
   return (
     <div className="space-y-7">
+      {/* Header */}
+
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
@@ -673,17 +925,31 @@ export default function ProductsClient() {
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#172033] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#26344F]"
+          disabled={isLoading || isSaving}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#172033] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#26344F] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span className="text-lg leading-none">+</span>
           Add Product
         </button>
       </div>
 
+      {/* Error Message */}
+
+      {pageError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {pageError}
+        </div>
+      )}
+
+      {/* Statistics */}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
           title="Total Products"
-          value={stats.total}
+          value={isLoading ? "—" : stats.total}
           description="Products in catalog"
           trend="All items"
           trendType="neutral"
@@ -697,7 +963,7 @@ export default function ProductsClient() {
 
         <AdminStatCard
           title="Active Products"
-          value={stats.active}
+          value={isLoading ? "—" : stats.active}
           description="Currently available"
           trend="Published"
           trendType="positive"
@@ -711,7 +977,7 @@ export default function ProductsClient() {
 
         <AdminStatCard
           title="Out of Stock"
-          value={stats.outOfStock}
+          value={isLoading ? "—" : stats.outOfStock}
           description="Products unavailable"
           trend="Needs attention"
           trendType="negative"
@@ -725,7 +991,7 @@ export default function ProductsClient() {
 
         <AdminStatCard
           title="Low Stock"
-          value={stats.lowStock}
+          value={isLoading ? "—" : stats.lowStock}
           description="5 units or fewer"
           trend="Restock soon"
           trendType="negative"
@@ -738,6 +1004,8 @@ export default function ProductsClient() {
         />
       </div>
 
+      {/* Product Inventory */}
+
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -745,6 +1013,7 @@ export default function ProductsClient() {
               <h2 className="text-base font-bold text-slate-900">
                 Product Inventory
               </h2>
+
               <p className="mt-1 text-xs text-slate-500">
                 Browse and manage all products in your catalog.
               </p>
@@ -752,10 +1021,12 @@ export default function ProductsClient() {
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <span className="rounded-lg bg-slate-100 px-3 py-2">
-                {filteredProducts.length} results
+                {isLoading ? "Loading..." : `${filteredProducts.length} results`}
               </span>
             </div>
           </div>
+
+          {/* Filters */}
 
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_1fr_1fr_1fr]">
             <div className="relative">
@@ -781,7 +1052,8 @@ export default function ProductsClient() {
               aria-label="Filter by category"
             >
               <option value="all">All Categories</option>
-              {productCategories.map((category) => (
+
+              {categories.map((category) => (
                 <option key={category} value={category}>
                   {category}
                 </option>
@@ -797,6 +1069,7 @@ export default function ProductsClient() {
               aria-label="Filter by status"
             >
               <option value="all">All Statuses</option>
+
               {productStatuses.map((status) => (
                 <option key={status.value} value={status.value}>
                   {status.label}
@@ -820,11 +1093,17 @@ export default function ProductsClient() {
           </div>
         </div>
 
+        {/* Table */}
+
         <ProductTable
           products={paginatedProducts}
           onEdit={openEditModal}
           onDelete={handleDeleteProduct}
+          loading={isLoading}
+          deletingId={deletingId}
         />
+
+        {/* Pagination */}
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:px-6">
           <p className="text-xs text-slate-500">
@@ -846,7 +1125,7 @@ export default function ProductsClient() {
               onClick={() =>
                 setCurrentPage((page) => Math.max(1, page - 1))
               }
-              disabled={safeCurrentPage === 1}
+              disabled={safeCurrentPage === 1 || isLoading}
               className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
@@ -863,7 +1142,7 @@ export default function ProductsClient() {
                   Math.min(totalPages, page + 1)
                 )
               }
-              disabled={safeCurrentPage === totalPages}
+              disabled={safeCurrentPage === totalPages || isLoading}
               className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
@@ -872,12 +1151,16 @@ export default function ProductsClient() {
         </div>
       </section>
 
+      {/* Product Modal */}
+
       <ProductModal
         open={modalOpen}
         onClose={closeModal}
         onSubmit={handleSaveProduct}
         editingProduct={editingProduct}
         products={products}
+        categories={categories}
+        saving={isSaving}
       />
     </div>
   );

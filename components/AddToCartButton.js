@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useCartStore } from "@/store/cartStore";
 
 export default function AddToCartButton({ product }) {
-  const addToCart = useCartStore((state) => state.addToCart);
+  const setItems = useCartStore((state) => state.setItems);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,8 +32,21 @@ export default function AddToCartButton({ product }) {
         throw new Error(data.error || "Unable to add product");
       }
 
-      // به‌روزرسانی Zustand پس از موفقیت ثبت در دیتابیس
-      addToCart(product);
+      // دریافت مجدد سبد خرید از دیتابیس
+      const cartResponse = await fetch("/api/cart", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const cartData = await cartResponse.json();
+
+      if (!cartResponse.ok || !cartData.success) {
+        throw new Error(
+          cartData.error || "Unable to synchronize cart"
+        );
+      }
+
+      setItems(cartData.items);
 
     } catch (error) {
       console.error("Add to cart error:", error);
@@ -43,7 +56,6 @@ export default function AddToCartButton({ product }) {
           ? "برای افزودن محصول ابتدا وارد حساب کاربری شوید."
           : "افزودن محصول به سبد خرید انجام نشد."
       );
-
     } finally {
       setLoading(false);
     }

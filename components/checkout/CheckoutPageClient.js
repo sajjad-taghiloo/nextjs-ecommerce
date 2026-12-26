@@ -14,6 +14,7 @@ export default function CheckoutPageClient({ user }) {
   const [orderMessage, setOrderMessage] = useState("");
   const [orderError, setOrderError] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [stockError, setStockError] = useState(null);
 
   useEffect(() => {
     setHasHydrated(true);
@@ -32,12 +33,14 @@ export default function CheckoutPageClient({ user }) {
   const shipping = 0;
   const total = subtotal + shipping;
 
+  
   async function handleCreateOrder() {
     if (isSubmitting || items.length === 0) return;
 
     setIsSubmitting(true);
     setOrderMessage("");
     setOrderError(false);
+    setStockError(null);
 
     try {
       const response = await fetch("/api/orders", {
@@ -48,25 +51,36 @@ export default function CheckoutPageClient({ user }) {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
+        if (data.code === "INSUFFICIENT_STOCK") {
+          setStockError(data.details);
+          setOrderError(true);
+          setOrderMessage(
+            "موجودی این محصول برای تعداد انتخاب‌شده کافی نیست."
+          );
+          return;
+        }
+
         throw new Error(
           data.error || "Unable to create your order."
         );
       }
 
       clearCart();
-
+      setStockError(null);
       setCreatedOrder(data.order);
+
     } catch (error) {
       console.error("Create order error:", error);
 
       setOrderError(true);
       setOrderMessage(
-        error.message || "A network error occurred. Please try again."
+        error.message || "خطایی رخ داد. لطفاً دوباره تلاش کن."
       );
     } finally {
       setIsSubmitting(false);
     }
   }
+
 
   if (!hasHydrated) {
     return (
@@ -427,18 +441,57 @@ export default function CheckoutPageClient({ user }) {
               {isSubmitting ? "Creating Order..." : "Place Order"}
             </button>
 
+            
             {orderMessage && (
-              <p
+              <div
                 role="alert"
-                className={`mt-4 rounded-xl px-4 py-3 text-xs leading-6 ${
+                className={`mt-4 rounded-xl p-4 text-xs leading-6 ${
                   orderError
-                    ? "bg-red-50 text-red-700"
+                    ? "border border-red-200 bg-red-50 text-red-800"
                     : "bg-[#E8EDE3] text-[#657A56]"
                 }`}
               >
-                {orderMessage}
-              </p>
+                <p className="font-semibold">
+                  {orderMessage}
+                </p>
+
+                {stockError && (
+                  <div className="mt-4 space-y-3">
+                    <div className="rounded-lg bg-white/70 p-3">
+                      <p className="font-semibold">
+                        {stockError.productTitle}
+                      </p>
+
+                      <div className="mt-3 flex justify-between gap-3">
+                        <span>تعداد درخواستی</span>
+                        <strong>
+                          {stockError.requestedQuantity}
+                        </strong>
+                      </div>
+
+                      <div className="mt-2 flex justify-between gap-3">
+                        <span>موجودی قابل فروش</span>
+                        <strong className="text-green-700">
+                          {stockError.availableStock}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <p>
+                      لطفاً تعداد محصول را در سبد خرید اصلاح کن.
+                    </p>
+
+                    <Link
+                      href="/cart"
+                      className="inline-flex w-full items-center justify-center rounded-lg bg-[#70543F] px-4 py-3 font-semibold text-white transition hover:bg-[#513B2D]"
+                    >
+                      اصلاح تعداد در سبد خرید
+                    </Link>
+                  </div>
+                )}
+              </div>
             )}
+
 
             <p className="mt-4 text-xs leading-6 text-[#9A8B7D]">
               Your order will be saved with pending status.

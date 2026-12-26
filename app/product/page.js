@@ -5,6 +5,8 @@ import { getProducts } from "@/lib/api/products";
 import ProductCard from "../../components/ProductCart";
 import ProductFilters from "../../components/ProductFilters";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProductPage({ searchParams }) {
   const products = await getProducts();
 
@@ -14,8 +16,8 @@ export default async function ProductPage({ searchParams }) {
 
   const params = await searchParams;
 
-  const search = params.search || "";
-  const category = params.category || "";
+  const search = params?.search || "";
+  const category = params?.category || "";
 
   const filteredProducts = products.filter((product) => {
     const title = product.title.toLowerCase();
@@ -69,7 +71,6 @@ export default async function ProductPage({ searchParams }) {
           </div>
 
         </div>
-
 
         {/* SHOP LAYOUT */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-8">
@@ -137,7 +138,6 @@ export default async function ProductPage({ searchParams }) {
             )}
 
           </section>
-
 
           {/* RIGHT SIDEBAR */}
           <aside className="order-first lg:order-last lg:sticky lg:top-24">

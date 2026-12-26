@@ -1,19 +1,21 @@
 
 import { getCurrentUser } from "@/lib/auth";
 import pool from "@/lib/db";
-import { getProductById } from "@/lib/api/products";
 
 export async function POST() {
   let client;
   let transactionStarted = false;
 
   try {
-    // 1. Authenticate the user
+    // 1. Authenticate user
     const user = await getCurrentUser();
 
     if (!user) {
       return Response.json(
-        { success: false, error: "Please log in to place an order." },
+        {
+          success: false,
+          error: "Please log in to place an order.",
+        },
         { status: 401 }
       );
     }
@@ -24,7 +26,7 @@ export async function POST() {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // 3. Read and lock this user's cart
+    // 3. Lock user's cart and cart items
     const cartResult = await client.query(
       `
       SELECT
@@ -41,61 +43,191 @@ export async function POST() {
     );
 
     if (cartResult.rows.length === 0) {
-      await client.query("ROLLBACK");
-      transactionStarted = false;
-
-      return Response.json(
-        { success: false, error: "Your cart is empty." },
-        { status: 400 }
-      );
+      const error = new Error("Your cart is empty.");
+      error.status = 400;
+      throw error;
     }
 
     const cartId = cartResult.rows[0].cart_id;
 
-    // 4. Validate cart quantities and retrieve trusted product data
-    const orderItems = await Promise.all(
-      cartResult.rows.map(async (cartItem) => {
-        const productId = Number(cartItem.product_id);
-        const quantity = Number(cartItem.quantity);
+    // 4. Validate cart items
+    const cartItems = cartResult.rows.map((item) => {
+      const productId = Number(item.product_id);
+      const quantity = Number(item.quantity);
 
-        if (
-          !Number.isInteger(productId) ||
-          productId <= 0 ||
-          !Number.isInteger(quantity) ||
-          quantity < 1 ||
-          quantity > 100
-        ) {
-          throw new Error("Invalid cart item.");
-        }
+      if (
+        !Number.isInteger(productId) ||
+        productId <= 0 ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 100
+      ) {
+        const error = new Error("Invalid cart item.");
+        error.status = 400;
+        throw error;
+      }
 
-        const product = await getProductById(productId);
+      return { productId, quantity };
+    });
 
-        if (
-          !product ||
-          !Number.isFinite(Number(product.price)) ||
-          Number(product.price) < 0 ||
-          !product.title
-        ) {
-          throw new Error(
-            `Invalid product information for product ${productId}.`
-          );
-        }
+    const productIds = [
+      ...new Set(cartItems.map((item) => item.productId)),
+    ];
 
-        const priceInCents = Math.round(
-          Number(product.price) * 100
-        );
-
-        return {
-          productId,
-          title: product.title,
-          priceInCents,
-          quantity,
-          image: product.image || null,
-        };
-      })
+    // 5. Lock products and read trusted data
+    const productsResult = await client.query(
+      `
+      SELECT
+        id,
+        title,
+        price,
+        image,
+        stock
+      FROM products
+      WHERE id = ANY($1::int[])
+        AND deleted_at IS NULL
+        AND is_active = TRUE
+      ORDER BY id
+      FOR UPDATE
+      `,
+      [productIds]
     );
 
-    // 5. Calculate the total on the server
+    if (productsResult.rows.length !== productIds.length) {
+      const error = new Error(
+        "One or more products are unavailable."
+      );
+      error.status = 409;
+      throw error;
+    }
+
+    const productsById = new Map(
+      productsResult.rows.map((product) => [
+        Number(product.id),
+        product,
+      ])
+    );
+
+    // 6. Expire reservations for these products
+    await client.query(
+      `
+      UPDATE inventory_reservations
+      SET
+        status = 'expired',
+        updated_at = NOW()
+      WHERE product_id = ANY($1::int[])
+        AND status = 'reserved'
+        AND expires_at <= NOW()
+      `,
+      [productIds]
+    );
+
+    // 7. Cancel pending orders whose reservations have expired
+    await client.query(
+      `
+      UPDATE orders o
+      SET
+        status = 'cancelled',
+        updated_at = NOW()
+      WHERE o.status = 'pending'
+        AND EXISTS (
+          SELECT 1
+          FROM inventory_reservations ir
+          WHERE ir.order_id = o.id
+            AND ir.status = 'expired'
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM inventory_reservations ir
+          WHERE ir.order_id = o.id
+            AND ir.status = 'reserved'
+            AND ir.expires_at > NOW()
+        )
+      `
+    );
+
+    // 8. Calculate active reservations
+    const reservedResult = await client.query(
+      `
+      SELECT
+        product_id,
+        COALESCE(SUM(quantity), 0)::int AS reserved_quantity
+      FROM inventory_reservations
+      WHERE product_id = ANY($1::int[])
+        AND status = 'reserved'
+        AND expires_at > NOW()
+      GROUP BY product_id
+      `,
+      [productIds]
+    );
+
+    const reservedByProduct = new Map(
+      reservedResult.rows.map((row) => [
+        Number(row.product_id),
+        Number(row.reserved_quantity),
+      ])
+    );
+
+    // 9. Check available stock and prepare order items
+    
+    // 9. Check available stock and prepare order items
+    const orderItems = cartItems.map((cartItem) => {
+      const product = productsById.get(cartItem.productId);
+
+      if (!product) {
+        const error = new Error("Product is unavailable.");
+        error.status = 409;
+        error.code = "PRODUCT_UNAVAILABLE";
+        throw error;
+      }
+
+      const physicalStock = Number(product.stock);
+
+      const reservedStock =
+        reservedByProduct.get(cartItem.productId) || 0;
+
+      const availableStock = Math.max(
+        0,
+        physicalStock - reservedStock
+      );
+
+      if (cartItem.quantity > availableStock) {
+        const error = new Error("Insufficient product stock.");
+
+        error.status = 409;
+        error.code = "INSUFFICIENT_STOCK";
+
+        error.details = {
+          productId: cartItem.productId,
+          productTitle: product.title,
+          requestedQuantity: cartItem.quantity,
+          availableStock,
+        };
+
+        throw error;
+      }
+
+      const price = Number(product.price);
+
+      if (!Number.isFinite(price) || price < 0) {
+        const error = new Error("Invalid product price.");
+        error.status = 500;
+        throw error;
+      }
+
+      const priceInCents = Math.round(price * 100);
+
+      return {
+        productId: cartItem.productId,
+        title: product.title,
+        priceInCents,
+        quantity: cartItem.quantity,
+        image: product.image || null,
+      };
+    });
+
+
+    // 10. Calculate order total on server
     const totalInCents = orderItems.reduce(
       (total, item) =>
         total + item.priceInCents * item.quantity,
@@ -104,20 +236,33 @@ export async function POST() {
 
     const totalAmount = (totalInCents / 100).toFixed(2);
 
-    // 6. Create the order
+    // 11. Create pending order
     const orderResult = await client.query(
       `
-      INSERT INTO orders (user_id, total_amount, status)
-      VALUES ($1, $2, $3)
-      RETURNING id, user_id, total_amount, status, created_at
+      INSERT INTO orders (
+        user_id,
+        total_amount,
+        status
+      )
+      VALUES ($1, $2, 'pending')
+      RETURNING
+        id,
+        user_id,
+        total_amount,
+        status,
+        created_at
       `,
-      [user.id, totalAmount, "pending"]
+      [user.id, totalAmount]
     );
 
     const order = orderResult.rows[0];
 
-    // 7. Save order items
+    const reservationExpiryMinutes = 30;
+
+    // 12. Save order items and reserve stock
     for (const item of orderItems) {
+      const itemPrice = (item.priceInCents / 100).toFixed(2);
+
       await client.query(
         `
         INSERT INTO order_items (
@@ -134,14 +279,39 @@ export async function POST() {
           order.id,
           item.productId,
           item.title,
-          (item.priceInCents / 100).toFixed(2),
+          itemPrice,
           item.quantity,
           item.image,
         ]
       );
+
+      await client.query(
+        `
+        INSERT INTO inventory_reservations (
+          order_id,
+          product_id,
+          quantity,
+          status,
+          expires_at
+        )
+        VALUES (
+          $1,
+          $2,
+          $3,
+          'reserved',
+          NOW() + ($4 * INTERVAL '1 minute')
+        )
+        `,
+        [
+          order.id,
+          item.productId,
+          item.quantity,
+          reservationExpiryMinutes,
+        ]
+      );
     }
 
-    // 8. Empty the user's database cart
+    // 13. Empty database cart
     await client.query(
       `
       DELETE FROM cart_items
@@ -159,20 +329,22 @@ export async function POST() {
       [cartId]
     );
 
-    // 9. Commit everything together
+    // 14. Commit transaction
     await client.query("COMMIT");
     transactionStarted = false;
 
     return Response.json(
       {
         success: true,
-        message: "Order created successfully.",
+        message: "Order created and stock reserved successfully.",
         order: {
           id: order.id,
           userId: order.user_id,
           totalAmount: Number(order.total_amount),
           status: order.status,
           createdAt: order.created_at,
+          reservationExpiresInMinutes:
+            reservationExpiryMinutes,
           items: orderItems.map((item) => ({
             id: item.productId,
             title: item.title,
@@ -184,7 +356,7 @@ export async function POST() {
       },
       { status: 201 }
     );
-  } catch (error) {
+   } catch (error) {
     if (client && transactionStarted) {
       try {
         await client.query("ROLLBACK");
@@ -195,18 +367,26 @@ export async function POST() {
 
     console.error("Create order error:", error);
 
+    const status = error.status || 500;
+
     return Response.json(
       {
         success: false,
-        error: "Unable to create your order. Please try again.",
+        code: error.code || "ORDER_CREATION_FAILED",
+        error:
+          error.code === "INSUFFICIENT_STOCK"
+            ? "موجودی محصول برای تعداد درخواستی کافی نیست."
+            : error.status === 400 || error.status === 409
+              ? error.message
+              : "Unable to create your order. Please try again.",
+        details: error.details || null,
       },
-      { status: 500 }
+      { status }
     );
   } finally {
     client?.release();
   }
 }
-
 
 export async function GET() {
   try {
@@ -261,7 +441,6 @@ export async function GET() {
       [user.id]
     );
 
-    // 3. Return orders
     return Response.json({
       success: true,
       orders: result.rows.map((order) => ({
@@ -269,7 +448,6 @@ export async function GET() {
         totalAmount: Number(order.total_amount),
       })),
     });
-
   } catch (error) {
     console.error("Get orders error:", error);
 
@@ -282,4 +460,3 @@ export async function GET() {
     );
   }
 }
-
