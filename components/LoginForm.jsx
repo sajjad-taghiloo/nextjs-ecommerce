@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useCartStore } from "@/store/cartStore";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -24,28 +25,55 @@ export default function LoginForm() {
     try {
       const response = await fetch("/api/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ email, password }),
       });
 
       const data = await response.json();
-      
 
       if (!response.ok || !data.success) {
         setError(data.error || "Login failed. Please try again.");
         return;
       }
 
-      // Redirect based on the user's database role
+      if (!data.user) {
+        throw new Error("Invalid login response.");
+      }
+
+      // Restore the authenticated user's cart
+      const cartResponse = await fetch("/api/cart", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const cartData = await cartResponse.json();
+
+      if (
+        !cartResponse.ok ||
+        !cartData.success ||
+        !Array.isArray(cartData.items)
+      ) {
+        throw new Error(
+          cartData.error || "Unable to restore your cart."
+        );
+      }
+
+      useCartStore.getState().setItems(cartData.items);
+
+      // Redirect according to database role
       const destination =
-        data.user?.role === "admin" ? "/admin" : "/dashboard";
+        data.user.role === "admin" ? "/admin" : "/dashboard";
 
       router.replace(destination);
       router.refresh();
 
     } catch (err) {
       console.error("Login error:", err);
-      setError("An unexpected error occurred.");
+      setError(
+        err.message || "An unexpected error occurred."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -54,7 +82,7 @@ export default function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {error && (
-        <div className="rounded-xl bg-[--error]/10 border border-[--error]/30 px-4 py-3 text-sm text-[--error]">
+        <div className="rounded-xl border border-[--error]/30 bg-[--error]/10 px-4 py-3 text-sm text-[--error]">
           {error}
         </div>
       )}
@@ -62,7 +90,7 @@ export default function LoginForm() {
       <div>
         <label
           htmlFor="email"
-          className="block text-sm font-semibold text-[--mocha-900] mb-2"
+          className="mb-2 block text-sm font-semibold text-[--mocha-900]"
         >
           Email Address
         </label>
@@ -81,7 +109,7 @@ export default function LoginForm() {
       <div>
         <label
           htmlFor="password"
-          className="block text-sm font-semibold text-[--mocha-900] mb-2"
+          className="mb-2 block text-sm font-semibold text-[--mocha-900]"
         >
           Password
         </label>
@@ -100,7 +128,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full rounded-xl bg-[--mocha-500] py-3.5 text-sm font-bold text-white shadow-[--shadow-md] hover:bg-[--mocha-600] active:scale-98 disabled:cursor-not-allowed disabled:opacity-60 transition-all"
+        className="w-full rounded-xl bg-[--mocha-500] py-3.5 text-sm font-bold text-white shadow-[--shadow-md] transition-all hover:bg-[--mocha-600] active:scale-98 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isLoading ? "Signing in..." : "Sign In"}
       </button>
@@ -109,7 +137,7 @@ export default function LoginForm() {
         Don't have an account?{" "}
         <Link
           href="/register"
-          className="font-semibold text-[--gold] hover:text-[--gold-light] hover:underline transition-colors"
+          className="font-semibold text-[--gold] transition-colors hover:text-[--gold-light] hover:underline"
         >
           Sign up
         </Link>

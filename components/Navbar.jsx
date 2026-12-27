@@ -13,7 +13,6 @@ export default function Navbar({ user, storeName = "My Store" }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
 
-  // دریافت تعداد کل محصولات از Zustand
   const cartCount = useCartStore((state) =>
     state.items.reduce(
       (total, item) => total + (Number(item.quantity) || 0),
@@ -21,7 +20,6 @@ export default function Navbar({ user, storeName = "My Store" }) {
     )
   );
 
-  // جلوگیری از نمایش مقدار اشتباه قبل از بازیابی localStorage
   useEffect(() => {
     setHasHydrated(true);
   }, []);
@@ -45,7 +43,12 @@ export default function Navbar({ user, storeName = "My Store" }) {
         throw new Error(data.error || "Logout failed");
       }
 
+      // Clear only the local cart.
+      // Database cart remains available for the next login.
+      useCartStore.getState().clearCart();
+
       setMobileMenuOpen(false);
+
       router.replace("/");
       router.refresh();
     } catch (error) {
@@ -62,7 +65,6 @@ export default function Navbar({ user, storeName = "My Store" }) {
   const mobileLinkClass =
     "rounded-lg px-4 py-3 text-sm text-[#70543F] transition hover:bg-[#F0EAE1]";
 
-  // کامپوننت نمایش سبد خرید
   function CartLink({ mobile = false, onClick }) {
     const count = hasHydrated ? cartCount : 0;
 
@@ -77,7 +79,6 @@ export default function Navbar({ user, storeName = "My Store" }) {
             : "text-sm"
         }`}
       >
-        {/* Cart Icon */}
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="21"
@@ -96,11 +97,8 @@ export default function Navbar({ user, storeName = "My Store" }) {
 
         <span>Cart</span>
 
-        {/* Cart Badge */}
         {count > 0 && (
-          <span
-            className="absolute -right-3 -top-2 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#70543F] px-1 text-[10px] font-bold leading-none text-white shadow-sm"
-          >
+          <span className="absolute -right-3 -top-2 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#70543F] px-1 text-[10px] font-bold leading-none text-white shadow-sm">
             {count > 99 ? "99+" : count}
           </span>
         )}
@@ -115,12 +113,10 @@ export default function Navbar({ user, storeName = "My Store" }) {
     >
       <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
 
-        {/* Logo */}
-        <Link href="/" className="...">
-  {storeName}
-</Link>
+        <Link href="/" className="text-xl font-bold text-[#49382B]">
+          {storeName}
+        </Link>
 
-        {/* Desktop Navigation */}
         <nav className="hidden items-center gap-8 md:flex">
           <Link href="/" className={navLinkClass}>
             Home
@@ -139,9 +135,7 @@ export default function Navbar({ user, storeName = "My Store" }) {
           </Link>
         </nav>
 
-        {/* Desktop Actions */}
         <div className="hidden items-center gap-5 md:flex">
-
           <CartLink />
 
           {user ? (
@@ -181,7 +175,6 @@ export default function Navbar({ user, storeName = "My Store" }) {
           )}
         </div>
 
-        {/* Mobile Menu */}
         <div className="relative md:hidden">
           <button
             type="button"
@@ -293,7 +286,7 @@ export default function Navbar({ user, storeName = "My Store" }) {
                     <Link
                       href="/register"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="rounded-lg bg-[#70543F] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#49382B]"
+                      className="rounded-lg bg-[#70543F] px-4 py-3 text-sm font-semibold text-white"
                     >
                       Register
                     </Link>

@@ -26,10 +26,10 @@ export default function CategoriesClient() {
     (item) => item.status === "inactive"
   ).length;
 
-  const totalProducts = categories.reduce(
-    (sum, item) => sum + item.productsCount,
-    0
-  );
+ const totalProducts = categories.reduce(
+  (sum, item) => sum + item.productCount,
+  0
+);
 
   function openCreate() {
     setEditing(null);

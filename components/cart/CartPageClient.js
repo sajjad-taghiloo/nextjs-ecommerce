@@ -14,11 +14,17 @@ export default function CartPageClient() {
   const appliedCoupon = useCartStore(
     (state) => state.appliedCoupon
   );
+
   const setAppliedCoupon = useCartStore(
     (state) => state.setAppliedCoupon
   );
+
   const clearAppliedCoupon = useCartStore(
     (state) => state.clearAppliedCoupon
+  );
+
+  const clearCart = useCartStore(
+    (state) => state.clearCart
   );
 
   const [couponCode, setCouponCode] = useState("");
@@ -29,7 +35,7 @@ export default function CartPageClient() {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
-  // Load cart from database
+  // Load authenticated user's cart
   useEffect(() => {
     let isMounted = true;
 
@@ -45,8 +51,20 @@ export default function CartPageClient() {
 
         const data = await response.json();
 
+        // User is not authenticated
+        if (response.status === 401) {
+          if (isMounted) {
+            clearCart();
+            setError("");
+          }
+
+          return;
+        }
+
         if (!response.ok || !data.success) {
-          throw new Error(data.error || "Unable to load cart");
+          throw new Error(
+            data.error || "Unable to load cart"
+          );
         }
 
         if (!Array.isArray(data.items)) {
@@ -80,17 +98,24 @@ export default function CartPageClient() {
     return () => {
       isMounted = false;
     };
-  }, [setItems, clearAppliedCoupon, retry]);
+  }, [
+    setItems,
+    clearAppliedCoupon,
+    clearCart,
+    retry,
+  ]);
 
   const totalQuantity = items.reduce(
-    (total, item) => total + Number(item.quantity || 0),
+    (total, item) =>
+      total + Number(item.quantity || 0),
     0
   );
 
   const subtotal = items.reduce(
     (total, item) =>
       total +
-      Number(item.price || 0) * Number(item.quantity || 0),
+      Number(item.price || 0) *
+        Number(item.quantity || 0),
     0
   );
 
@@ -107,18 +132,23 @@ export default function CartPageClient() {
       setIsApplyingCoupon(true);
       setCouponError("");
 
-      const response = await fetch("/api/coupons/validate", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ code }),
-      });
+      const response = await fetch(
+        "/api/coupons/validate",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ code }),
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || "Invalid coupon code.");
+        throw new Error(
+          data.error || "Invalid coupon code."
+        );
       }
 
       if (!data.coupon) {
@@ -142,7 +172,6 @@ export default function CartPageClient() {
     setCouponError("");
   }
 
-  // Revalidate coupon whenever cart contents change.
   const cartSignature = JSON.stringify(
     items.map((item) => ({
       id: item.id,
@@ -151,8 +180,13 @@ export default function CartPageClient() {
     }))
   );
 
+  // Revalidate coupon whenever cart contents change
   useEffect(() => {
-    if (!appliedCoupon?.code || isLoading || items.length === 0) {
+    if (
+      !appliedCoupon?.code ||
+      isLoading ||
+      items.length === 0
+    ) {
       return;
     }
 
@@ -162,20 +196,29 @@ export default function CartPageClient() {
       try {
         setCouponError("");
 
-        const response = await fetch("/api/coupons/validate", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            code: appliedCoupon.code,
-          }),
-        });
+        const response = await fetch(
+          "/api/coupons/validate",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              code: appliedCoupon.code,
+            }),
+          }
+        );
 
         const data = await response.json();
 
-        if (!response.ok || !data.success || !data.coupon) {
-          throw new Error(data.error || "Coupon is no longer valid.");
+        if (
+          !response.ok ||
+          !data.success ||
+          !data.coupon
+        ) {
+          throw new Error(
+            data.error || "Coupon is no longer valid."
+          );
         }
 
         if (isMounted) {
@@ -209,6 +252,7 @@ export default function CartPageClient() {
       <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F4EE] px-6">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#E3D8CA] border-t-[#70543F]" />
+
           <p className="mt-5 text-sm text-[#8F8174]">
             Loading your cart...
           </p>
@@ -231,7 +275,9 @@ export default function CartPageClient() {
 
           <button
             type="button"
-            onClick={() => setRetry((value) => value + 1)}
+            onClick={() =>
+              setRetry((value) => value + 1)
+            }
             className="mt-8 rounded-xl bg-[#70543F] px-8 py-3.5 text-sm font-medium text-white transition hover:bg-[#513B2D]"
           >
             Try Again
@@ -314,7 +360,8 @@ export default function CartPageClient() {
               </h2>
 
               <p className="mt-1 text-xs text-[#9A8B7D]">
-                {totalQuantity} {totalQuantity === 1 ? "item" : "items"} selected
+                {totalQuantity}{" "}
+                {totalQuantity === 1 ? "item" : "items"} selected
               </p>
             </div>
 

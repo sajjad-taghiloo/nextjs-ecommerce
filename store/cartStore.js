@@ -30,14 +30,20 @@ export const useCartStore = create(
             return {
               items: state.items.map((item) =>
                 item.id === product.id
-                  ? { ...item, quantity: item.quantity + 1 }
+                  ? {
+                      ...item,
+                      quantity: item.quantity + 1,
+                    }
                   : item
               ),
             };
           }
 
           return {
-            items: [...state.items, { ...product, quantity: 1 }],
+            items: [
+              ...state.items,
+              { ...product, quantity: 1 },
+            ],
           };
         }),
 
@@ -49,7 +55,9 @@ export const useCartStore = create(
 
           return {
             items,
-            ...(items.length === 0 ? { appliedCoupon: null } : {}),
+            ...(items.length === 0
+              ? { appliedCoupon: null }
+              : {}),
           };
         }),
 
@@ -57,7 +65,10 @@ export const useCartStore = create(
         set((state) => ({
           items: state.items.map((item) =>
             item.id === productId
-              ? { ...item, quantity: item.quantity + 1 }
+              ? {
+                  ...item,
+                  quantity: item.quantity + 1,
+                }
               : item
           ),
         })),
@@ -67,14 +78,19 @@ export const useCartStore = create(
           const items = state.items
             .map((item) =>
               item.id === productId
-                ? { ...item, quantity: item.quantity - 1 }
+                ? {
+                    ...item,
+                    quantity: item.quantity - 1,
+                  }
                 : item
             )
             .filter((item) => item.quantity > 0);
 
           return {
             items,
-            ...(items.length === 0 ? { appliedCoupon: null } : {}),
+            ...(items.length === 0
+              ? { appliedCoupon: null }
+              : {}),
           };
         }),
 
